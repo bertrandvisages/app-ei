@@ -1,0 +1,68 @@
+import type { SitePageDef } from "../site-pages";
+
+export const page: SitePageDef = {
+  key: "exemples-chiffres",
+  label: "Exemples chiffrés",
+  group: "Fiscalité & Réglementation",
+  path: "/exemples-chiffres",
+  seo: {
+    title: "Exemples chiffrés — L'Université du non coté",
+    description:
+      "Quatre cas pratiques chiffrés pour mesurer l'impact de la fiscalité : plus-value sur compte-titres, IR-PME, assurance-vie après 8 ans, Pacte Dutreil.",
+  },
+  zones: [
+    // Héro
+    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/10/Installation-futuriste-de-calcul-financier-1024x683.webp", defaultAlt: "" },
+    { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Cas pratiques" },
+    { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Exemples {chiffrés}" },
+    { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Pour mieux comprendre l'impact de la fiscalité, voici quelques cas pratiques chiffrés." },
+    // Exemple 1 : Plus-value sur compte-titres
+    { key: "ex1.title", label: "Titre (h2)", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", help: "Mot entre {accolades} = orange.", defaultValue: "Plus-value sur {compte-titres}" },
+    { key: "ex1.situation", label: "Situation", kind: "richtext", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "<p>Vous revendez des parts de PME avec une plus-value de 50&nbsp;000&nbsp;€ après 5&nbsp;ans de détention. Les titres ont été acquis en 2016 (avant le 1er&nbsp;janvier 2018).</p>" },
+    { key: "ex1.opt1.name", label: "Option 1 — libellé onglet", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "Option 1" },
+    { key: "ex1.opt1.title", label: "Option 1 — titre", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "Flat tax" },
+    { key: "ex1.opt1.lines", label: "Option 1 — calcul (une ligne = une puce)", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", multiline: true, defaultValue: "Impôt sur le revenu&nbsp;: 50&nbsp;000&nbsp;€ × 12,8&nbsp;% = 6&nbsp;400&nbsp;€\nPrélèvements sociaux&nbsp;: 50&nbsp;000&nbsp;€ × 18,6&nbsp;% = 9&nbsp;300&nbsp;€" },
+    { key: "ex1.opt1.total", label: "Option 1 — total imposition", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "15&nbsp;700&nbsp;€" },
+    { key: "ex1.opt1.totalLabel", label: "Option 1 — total (précision)", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "(taux effectif de 31,4&nbsp;%)" },
+    { key: "ex1.opt1.net", label: "Option 1 — gain net", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "34&nbsp;300&nbsp;€" },
+    { key: "ex1.opt2.name", label: "Option 2 — libellé onglet", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "Option 2" },
+    { key: "ex1.opt2.title", label: "Option 2 — titre", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "Barème progressif (TMI 30 %) avec abattement" },
+    { key: "ex1.opt2.lines", label: "Option 2 — calcul (une ligne = une puce)", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", multiline: true, defaultValue: "Abattement pour durée de détention sur l'IR&nbsp;: 50&nbsp;% (après 2&nbsp;ans)\nBase imposable IR&nbsp;: 50&nbsp;000&nbsp;€ × 50&nbsp;% = 25&nbsp;000&nbsp;€. Impôt sur le revenu&nbsp;: 25&nbsp;000&nbsp;€ × 30&nbsp;% = 7&nbsp;500&nbsp;€\n<strong>Prélèvements sociaux (sur plus-value brute)&nbsp;:</strong> 50&nbsp;000&nbsp;€ × 18,6&nbsp;% = 9&nbsp;300&nbsp;€" },
+    { key: "ex1.opt2.total", label: "Option 2 — total imposition", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "16&nbsp;800&nbsp;€" },
+    { key: "ex1.opt2.totalLabel", label: "Option 2 — total (précision)", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "(taux effectif de 33,6&nbsp;%)" },
+    { key: "ex1.opt2.net", label: "Option 2 — gain net", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "33&nbsp;200&nbsp;€" },
+    { key: "ex1.opt3.name", label: "Option 3 — libellé onglet", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "Option 3" },
+    { key: "ex1.opt3.title", label: "Option 3 — titre", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "Souscription via un FCPR fiscal" },
+    { key: "ex1.opt3.lines", label: "Option 3 — calcul (une ligne = une puce)", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", multiline: true, defaultValue: "Impôt sur le revenu&nbsp;: 50&nbsp;000&nbsp;€ × 0 = 0&nbsp;€\nPrélèvements sociaux&nbsp;: 50&nbsp;000&nbsp;€ × 18,6&nbsp;% = 9&nbsp;300&nbsp;€" },
+    { key: "ex1.opt3.total", label: "Option 3 — total imposition", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "9&nbsp;300&nbsp;€" },
+    { key: "ex1.opt3.totalLabel", label: "Option 3 — total (précision)", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "(taux effectif de 18,6&nbsp;%)" },
+    { key: "ex1.opt3.net", label: "Option 3 — gain net", kind: "text", section: "Exemple 1 : Plus-value sur compte-titres", defaultValue: "40&nbsp;700&nbsp;€" },
+    // Exemple 2 : IR-PME
+    { key: "ex2.title", label: "Titre (h2)", kind: "text", section: "Exemple 2 : IR-PME", help: "Mot entre {accolades} = orange.", defaultValue: "{IR-PME}" },
+    { key: "ex2.situation", label: "Situation", kind: "richtext", section: "Exemple 2 : IR-PME", defaultValue: "<p>Vous investissez 40&nbsp;000&nbsp;€ au capital d'une PME éligible <a class='unc-link' href='/avantages-fiscaux'>IR-PME</a> en 2025.</p>" },
+    { key: "ex2.block1.title", label: "Bloc 1 — titre", kind: "text", section: "Exemple 2 : IR-PME", defaultValue: "Avantage fiscal immédiat" },
+    { key: "ex2.block1.lines", label: "Bloc 1 — calcul (une ligne = une puce)", kind: "text", section: "Exemple 2 : IR-PME", multiline: true, defaultValue: "Réduction d'impôt&nbsp;: 40&nbsp;000&nbsp;€ × 18&nbsp;% = 7&nbsp;200&nbsp;€\nCoût net de l'investissement&nbsp;: 40&nbsp;000&nbsp;€ − 7&nbsp;200&nbsp;€ = <strong>32&nbsp;800&nbsp;€</strong>" },
+    { key: "ex2.block2.title", label: "Bloc 2 — titre", kind: "text", section: "Exemple 2 : IR-PME", defaultValue: "Scénario optimiste après 5 ans" },
+    { key: "ex2.block2.lines", label: "Bloc 2 — calcul (une ligne = une puce)", kind: "text", section: "Exemple 2 : IR-PME", multiline: true, defaultValue: "Valorisation × 2&nbsp;: 80&nbsp;000&nbsp;€\nPlus-value&nbsp;: 40&nbsp;000&nbsp;€\nFiscalité à la sortie (flat tax)&nbsp;: 40&nbsp;000&nbsp;€ × 31,4&nbsp;% = 12&nbsp;560&nbsp;€\nGain net&nbsp;: 80&nbsp;000&nbsp;€ − 32&nbsp;800&nbsp;€ (coût net initial) − 12&nbsp;560&nbsp;€ = <strong>34&nbsp;640&nbsp;€</strong>" },
+    { key: "ex2.highlight", label: "Bandeau — rendement final", kind: "text", section: "Exemple 2 : IR-PME", defaultValue: "Rendement : +107 % sur l'investissement net" },
+    // Exemple 3 : Assurance-vie après 8 ans
+    { key: "ex3.title", label: "Titre (h2)", kind: "text", section: "Exemple 3 : Assurance-vie après 8 ans", help: "Mot entre {accolades} = orange.", defaultValue: "{Assurance-vie} après 8 ans" },
+    { key: "ex3.situation", label: "Situation", kind: "richtext", section: "Exemple 3 : Assurance-vie après 8 ans", defaultValue: "<p>Rachat de 30&nbsp;000&nbsp;€ sur votre <a class='unc-link' href='/fiscalite-par-support'>assurance-vie</a> dont 10&nbsp;000&nbsp;€ de gains, après 8&nbsp;ans de détention.</p>" },
+    { key: "ex3.boxTitle", label: "Encadré — titre", kind: "text", section: "Exemple 3 : Assurance-vie après 8 ans", defaultValue: "Fiscalité applicable" },
+    { key: "ex3.lines", label: "Calcul (une ligne = une puce)", kind: "text", section: "Exemple 3 : Assurance-vie après 8 ans", multiline: true, defaultValue: "Gains&nbsp;: 10&nbsp;000&nbsp;€\nAbattement annuel (personne seule)&nbsp;: 4&nbsp;600&nbsp;€\nBase imposable&nbsp;: 10&nbsp;000&nbsp;€ − 4&nbsp;600&nbsp;€ = 5&nbsp;400&nbsp;€\nPrélèvement&nbsp;: 5&nbsp;400&nbsp;€ × 7,5&nbsp;% = 405&nbsp;€\nPrélèvements sociaux&nbsp;: 10&nbsp;000&nbsp;€ × 17,2&nbsp;% = 1&nbsp;720&nbsp;€" },
+    { key: "ex3.total", label: "Total imposition", kind: "text", section: "Exemple 3 : Assurance-vie après 8 ans", defaultValue: "2&nbsp;125&nbsp;€" },
+    { key: "ex3.totalLabel", label: "Total (précision)", kind: "text", section: "Exemple 3 : Assurance-vie après 8 ans", defaultValue: "(taux effectif de 21,25&nbsp;% sur les gains)" },
+    { key: "ex3.net", label: "Montant net", kind: "text", section: "Exemple 3 : Assurance-vie après 8 ans", defaultValue: "27&nbsp;875&nbsp;€" },
+    { key: "ex3.netLabel", label: "Montant net — intitulé", kind: "text", section: "Exemple 3 : Assurance-vie après 8 ans", defaultValue: "Montant net perçu" },
+    // Exemple 4 : Transmission avec Pacte Dutreil
+    { key: "ex4.title", label: "Titre (h2)", kind: "text", section: "Exemple 4 : Transmission avec Pacte Dutreil", help: "Mot entre {accolades} = orange.", defaultValue: "Transmission avec {Pacte Dutreil}" },
+    { key: "ex4.situation", label: "Situation", kind: "richtext", section: "Exemple 4 : Transmission avec Pacte Dutreil", defaultValue: "<p>Transmission de parts d'entreprise familiale valorisées à 400&nbsp;000&nbsp;€ à votre enfant.</p>" },
+    { key: "ex4.opt1.name", label: "Option 1 — titre", kind: "text", section: "Exemple 4 : Transmission avec Pacte Dutreil", defaultValue: "Sans Pacte Dutreil" },
+    { key: "ex4.opt1.lines", label: "Option 1 — calcul (une ligne = une puce)", kind: "text", section: "Exemple 4 : Transmission avec Pacte Dutreil", multiline: true, defaultValue: "Valeur taxable après abattement&nbsp;: 400&nbsp;000&nbsp;€ − 100&nbsp;000&nbsp;€ = 300&nbsp;000&nbsp;€\nDroits de donation (barème progressif)&nbsp;: environ 60&nbsp;000&nbsp;€" },
+    { key: "ex4.opt1.total", label: "Option 1 — droits", kind: "text", section: "Exemple 4 : Transmission avec Pacte Dutreil", defaultValue: "≈ 60&nbsp;000&nbsp;€ de droits" },
+    { key: "ex4.opt2.name", label: "Option 2 — titre", kind: "text", section: "Exemple 4 : Transmission avec Pacte Dutreil", defaultValue: "Avec Pacte Dutreil" },
+    { key: "ex4.opt2.lines", label: "Option 2 — calcul (une ligne = une puce)", kind: "text", section: "Exemple 4 : Transmission avec Pacte Dutreil", multiline: true, defaultValue: "Abattement Dutreil&nbsp;: 75&nbsp;% × 400&nbsp;000&nbsp;€ = 300&nbsp;000&nbsp;€\nValeur taxable&nbsp;: 100&nbsp;000&nbsp;€\nAbattement en ligne directe&nbsp;: 100&nbsp;000&nbsp;€\nBase taxable&nbsp;: 0&nbsp;€" },
+    { key: "ex4.opt2.total", label: "Option 2 — droits", kind: "text", section: "Exemple 4 : Transmission avec Pacte Dutreil", defaultValue: "0&nbsp;€ de droits" },
+    { key: "ex4.economie", label: "Bandeau — économie réalisée", kind: "text", section: "Exemple 4 : Transmission avec Pacte Dutreil", defaultValue: "60&nbsp;000&nbsp;€" },
+  ],
+};
