@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { RichEditorFull } from "@/components/rich-editor-full";
 import {
   getSitePage,
+  pageZones,
   SITE_BASE_URL,
   type ZoneDef,
 } from "@/lib/site-pages";
@@ -36,9 +37,10 @@ export function PageZonesEditor({ pageKey }: { pageKey: string }) {
     if (!def) return;
     let cancelled = false;
 
+    const zones = pageZones(def);
     const seedFromDefaults = (): Record<string, ZoneState> => {
       const next: Record<string, ZoneState> = {};
-      for (const z of def.zones) {
+      for (const z of zones) {
         next[z.key] = { value: z.defaultValue ?? "", alt: z.defaultAlt ?? "" };
       }
       return next;
@@ -56,7 +58,7 @@ export function PageZonesEditor({ pageKey }: { pageKey: string }) {
           { value: string | null; image_alt: string | null }
         > = data.zones ?? {};
         const next: Record<string, ZoneState> = {};
-        for (const z of def.zones) {
+        for (const z of zones) {
           const s = stored[z.key];
           next[z.key] = {
             value: s?.value != null ? s.value : z.defaultValue ?? "",
@@ -118,7 +120,7 @@ export function PageZonesEditor({ pageKey }: { pageKey: string }) {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const zones = def.zones.map((z) => ({
+      const zones = pageZones(def).map((z) => ({
         zone: z.key,
         kind: z.kind,
         value: state[z.key]?.value ?? "",
@@ -170,20 +172,30 @@ export function PageZonesEditor({ pageKey }: { pageKey: string }) {
         <p className="text-sm text-gray-400">Chargement…</p>
       ) : (
         <div className="space-y-6">
-          {def.zones.map((z) => (
-            <ZoneField
-              key={z.key}
-              zone={z}
-              state={state[z.key] ?? { value: "", alt: "" }}
-              uploading={uploadingZone === z.key}
-              onText={(v) => setZone(z.key, { value: v })}
-              onAlt={(v) => setZone(z.key, { alt: v })}
-              onPickImage={() => fileInputs.current[z.key]?.click()}
-              registerInput={(el) => {
-                fileInputs.current[z.key] = el;
-              }}
-              onFile={(file) => handleUpload(z.key, file)}
-            />
+          {pageZones(def).map((z, i, arr) => (
+            <div key={z.key}>
+              {z.section && z.section !== arr[i - 1]?.section && (
+                <h2
+                  className={`mb-3 border-b pb-1 text-[11px] font-semibold uppercase tracking-widest text-gray-400 ${
+                    i > 0 ? "mt-8" : ""
+                  }`}
+                >
+                  {z.section}
+                </h2>
+              )}
+              <ZoneField
+                zone={z}
+                state={state[z.key] ?? { value: "", alt: "" }}
+                uploading={uploadingZone === z.key}
+                onText={(v) => setZone(z.key, { value: v })}
+                onAlt={(v) => setZone(z.key, { alt: v })}
+                onPickImage={() => fileInputs.current[z.key]?.click()}
+                registerInput={(el) => {
+                  fileInputs.current[z.key] = el;
+                }}
+                onFile={(file) => handleUpload(z.key, file)}
+              />
+            </div>
           ))}
         </div>
       )}

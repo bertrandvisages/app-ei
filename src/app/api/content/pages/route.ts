@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getSitePage } from "@/lib/site-pages";
+import { getSitePage, pageZones } from "@/lib/site-pages";
 
 type SiteZoneRow = {
   page: string;
@@ -81,7 +81,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "zones requis" }, { status: 400 });
   }
 
-  const validKeys = new Map(pageDef.zones.map((z) => [z.key, z.kind]));
+  const validKeys = new Map(pageZones(pageDef).map((z) => [z.key, z.kind]));
 
   const rows = [];
   for (const z of body.zones as Array<{
