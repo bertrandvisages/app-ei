@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SITE_PAGES, SITE_BASE_URL } from "@/lib/site-pages";
+import { SITE_PAGES, SITE_BASE_URL, GROUP_ORDER } from "@/lib/site-pages";
 
 // Module « Contenu des pages » : liste des pages statiques du site dont le
 // contenu (textes, images) est éditable depuis le dashboard. Le périmètre est
@@ -26,7 +26,13 @@ export default function PagesIndex() {
       </div>
 
       <div className="space-y-8">
-        {Object.entries(groups).map(([group, pages]) => (
+        {Object.entries(groups)
+          .sort(([a], [b]) => {
+            const ia = GROUP_ORDER.indexOf(a);
+            const ib = GROUP_ORDER.indexOf(b);
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+          })
+          .map(([group, pages]) => (
           <section key={group}>
             <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-gray-400">
               {group}

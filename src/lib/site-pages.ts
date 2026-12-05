@@ -12,6 +12,15 @@
 //
 // Titres à accent : convention {accolades} = mot en orange (cf. getZoneAccent).
 
+// Pages converties en modules séparés (src/lib/site-pages-extra/), pour que
+// plusieurs pages puissent être ajoutées sans conflit sur ce fichier.
+import { page as immobilierNonCote } from "./site-pages-extra/immobilier-non-cote";
+import { page as dettePrivee } from "./site-pages-extra/dette-privee";
+import { page as infrastructures } from "./site-pages-extra/infrastructures";
+import { page as marcheSecondaire } from "./site-pages-extra/marche-secondaire";
+import { page as fondsMultiActifs } from "./site-pages-extra/fonds-multi-actifs";
+import { page as actifsAlternatifs } from "./site-pages-extra/actifs-alternatifs";
+
 export type ZoneKind = "text" | "richtext" | "image";
 
 export interface ZoneDef {
@@ -40,6 +49,21 @@ export interface SitePageDef {
 }
 
 export const SITE_BASE_URL = "https://www.lenoncote.fr";
+
+// Ordre d'affichage des groupes dans la liste des pages, calqué sur le menu du
+// site (data/navigation.ts). Les pages légales en dernier. Un groupe absent
+// de cette liste est affiché à la fin, par ordre alphabétique.
+export const GROUP_ORDER = [
+  "L'Université du non coté",
+  "Comprendre le non coté",
+  "Types d'investissements",
+  "Fiscalité & Réglementation",
+  "Guide pratique",
+  "Ressources",
+  "Formation",
+  "À propos",
+  "Pages légales",
+];
 
 const SEO_SECTION = "Référencement (SEO)";
 
@@ -113,7 +137,7 @@ export const SITE_PAGES: SitePageDef[] = [
   {
     key: "comprendre-le-non-cote",
     label: "Comprendre le non coté",
-    group: "Pages éditoriales",
+    group: "L'Université du non coté",
     path: "/comprendre-le-non-cote",
     seo: {
       title: "Comprendre le non coté : le guide de l'investisseur",
@@ -190,7 +214,7 @@ export const SITE_PAGES: SitePageDef[] = [
   {
     key: "nous-contacter",
     label: "Nous contacter",
-    group: "Pages éditoriales",
+    group: "À propos",
     path: "/nous-contacter",
     seo: {
       title: "Nous contacter — L'Université du non coté",
@@ -284,7 +308,7 @@ export const SITE_PAGES: SitePageDef[] = [
   {
     key: "capital-investissement",
     label: "Capital-investissement",
-    group: "Univers (piliers)",
+    group: "Types d'investissements",
     path: "/capital-investissement",
     seo: {
       title: "Capital-investissement : les 4 stratégies du private equity",
@@ -359,6 +383,12 @@ export const SITE_PAGES: SitePageDef[] = [
       { key: "faq.4.a", label: "Réponse 4", kind: "richtext", section: "FAQ", defaultValue: "<p>Trois risques majeurs : la perte en capital (faillite possible, surtout en Venture), l'illiquidité (blocage des fonds pendant plusieurs années), et la performance incertaine. Pour limiter ces risques, <a class=\"unc-link\" href=\"/fonds-multi-actifs\">diversifiez</a> et ne consacrez pas plus de 10 à 15 % de votre patrimoine au capital-investissement.</p>" },
     ],
   },
+  immobilierNonCote,
+  dettePrivee,
+  infrastructures,
+  marcheSecondaire,
+  fondsMultiActifs,
+  actifsAlternatifs,
 ];
 
 export function getSitePage(key: string): SitePageDef | undefined {
