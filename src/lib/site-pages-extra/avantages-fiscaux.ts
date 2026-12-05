@@ -1,0 +1,123 @@
+import type { SitePageDef } from "../site-pages";
+
+export const page: SitePageDef =
+  {
+    key: "avantages-fiscaux",
+    label: "Avantages fiscaux spécifiques",
+    group: "Fiscalité & Réglementation",
+    path: "/avantages-fiscaux",
+    seo: {
+      title: "Avantages fiscaux du non coté : IR-PME, FCPI, FIP, Dutreil",
+      description:
+        "IR-PME, FCPI, FIP, JEI/JEIC/JEIR, Pacte Dutreil : tous les dispositifs incitatifs pour orienter votre épargne vers le financement des entreprises non cotées.",
+    },
+    zones: [
+      // Héro
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/boussole-1-1024x687.avif", defaultAlt: "" },
+      { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Dispositifs incitatifs" },
+      { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Avantages fiscaux {spécifiques}" },
+      { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Le non&nbsp;coté bénéficie de plusieurs dispositifs incitatifs visant à orienter l'épargne vers le financement des entreprises." },
+      // Introduction
+      { key: "intro.paragraph", label: "Paragraphe d'introduction", kind: "text", section: "Introduction", multiline: true, defaultValue: "Plusieurs dispositifs incitatifs encouragent l'épargne à soutenir l'économie réelle, en offrant des réductions d'impôt à l'entrée et des avantages lors de la transmission. Ces leviers — IR-PME, FCPI, FIP ou Pacte Dutreil — permettent de concilier performance financière, optimisation fiscale et contribution au développement des entreprises." },
+      // Réductions d'impôt — en-tête
+      { key: "reductions.eyebrow", label: "Sur-titre", kind: "text", section: "Réductions d'impôt — en-tête", defaultValue: "Réductions d'impôt sur le revenu" },
+      { key: "reductions.title", label: "Titre", kind: "text", section: "Réductions d'impôt — en-tête", help: "Mot entre {accolades} = orange.", defaultValue: "Les {dispositifs} de réduction d'impôt" },
+      // Dispositif 1 : IR-PME
+      { key: "disp.1.sigle", label: "Sigle", kind: "text", section: "Dispositif 1 : IR-PME", defaultValue: "IR-PME" },
+      { key: "disp.1.name", label: "Nom", kind: "text", section: "Dispositif 1 : IR-PME", defaultValue: "IR-PME (ex-Madelin / article 199 terdecies-0 A)" },
+      { key: "disp.1.intro", label: "Introduction", kind: "text", section: "Dispositif 1 : IR-PME", multiline: true, defaultValue: "Ce dispositif permet de réduire directement votre impôt sur le revenu en investissant au capital de PME." },
+      { key: "disp.1.reduction.value", label: "Réduction — chiffre", kind: "text", section: "Dispositif 1 : IR-PME", defaultValue: "18" },
+      { key: "disp.1.reduction.suffix", label: "Réduction — symbole", kind: "text", section: "Dispositif 1 : IR-PME", defaultValue: "%" },
+      { key: "disp.1.reduction.label", label: "Réduction — légende", kind: "text", section: "Dispositif 1 : IR-PME", defaultValue: "Réduction d'impôt" },
+      { key: "disp.1.item.1", label: "Puce 1", kind: "richtext", section: "Dispositif 1 : IR-PME", defaultValue: "<strong>Réduction d'impôt&nbsp;: 18&nbsp;% du montant investi</strong> (taux 2025)" },
+      { key: "disp.1.item.2", label: "Puce 2", kind: "richtext", section: "Dispositif 1 : IR-PME", defaultValue: "Plafond annuel&nbsp;: 50&nbsp;000&nbsp;€ (personne seule) ou 100&nbsp;000&nbsp;€ (couple)" },
+      { key: "disp.1.item.3", label: "Puce 3", kind: "richtext", section: "Dispositif 1 : IR-PME", defaultValue: "<strong>Réduction maximale&nbsp;: 9&nbsp;000&nbsp;€ ou 18&nbsp;000&nbsp;€</strong>" },
+      { key: "disp.1.item.4", label: "Puce 4", kind: "richtext", section: "Dispositif 1 : IR-PME", defaultValue: "Conditions&nbsp;: PME de moins de 7&nbsp;ans (ou 10&nbsp;ans sous conditions), moins de 50&nbsp;salariés, opérationnelle" },
+      { key: "disp.1.item.5", label: "Puce 5", kind: "richtext", section: "Dispositif 1 : IR-PME", defaultValue: "Engagement de conservation&nbsp;: 5&nbsp;ans minimum" },
+      { key: "disp.1.item.6", label: "Puce 6", kind: "richtext", section: "Dispositif 1 : IR-PME", defaultValue: "Compatible avec les FCPI/FIP" },
+      // Dispositif 2 : FCPI
+      { key: "disp.2.sigle", label: "Sigle", kind: "text", section: "Dispositif 2 : FCPI", defaultValue: "FCPI" },
+      { key: "disp.2.name", label: "Nom", kind: "text", section: "Dispositif 2 : FCPI", defaultValue: "FCPI (Fonds commun de placement dans l'innovation)" },
+      { key: "disp.2.intro", label: "Introduction", kind: "text", section: "Dispositif 2 : FCPI", multiline: true, defaultValue: "Ces fonds permettent de diversifier votre investissement dans le non&nbsp;coté tout en bénéficiant d'avantages fiscaux." },
+      { key: "disp.2.reduction.value", label: "Réduction — chiffre", kind: "text", section: "Dispositif 2 : FCPI", defaultValue: "25" },
+      { key: "disp.2.reduction.suffix", label: "Réduction — symbole", kind: "text", section: "Dispositif 2 : FCPI", defaultValue: "%" },
+      { key: "disp.2.reduction.label", label: "Réduction — légende", kind: "text", section: "Dispositif 2 : FCPI", defaultValue: "Réduction d'impôt" },
+      { key: "disp.2.item.1", label: "Puce 1", kind: "richtext", section: "Dispositif 2 : FCPI", defaultValue: "<strong>Réduction d'impôt&nbsp;: 25&nbsp;% du montant investi</strong> (taux applicable depuis le 28&nbsp;septembre 2025)" },
+      { key: "disp.2.item.2", label: "Puce 2", kind: "richtext", section: "Dispositif 2 : FCPI", defaultValue: "Plafond annuel&nbsp;: 12&nbsp;000&nbsp;€ (personne seule) ou 24&nbsp;000&nbsp;€ (couple)" },
+      { key: "disp.2.item.3", label: "Puce 3", kind: "richtext", section: "Dispositif 2 : FCPI", defaultValue: "<strong>Réduction maximale&nbsp;: 3&nbsp;000&nbsp;€ ou 6&nbsp;000&nbsp;€</strong>" },
+      { key: "disp.2.item.4", label: "Puce 4", kind: "richtext", section: "Dispositif 2 : FCPI", defaultValue: "Engagement de conservation&nbsp;: 5&nbsp;ans minimum" },
+      { key: "disp.2.item.5", label: "Puce 5", kind: "richtext", section: "Dispositif 2 : FCPI", defaultValue: "Diversification automatique du portefeuille" },
+      { key: "disp.2.item.6", label: "Puce 6", kind: "richtext", section: "Dispositif 2 : FCPI", defaultValue: "Gestion professionnelle" },
+      // Dispositif 3 : FIP
+      { key: "disp.3.sigle", label: "Sigle", kind: "text", section: "Dispositif 3 : FIP", defaultValue: "FIP" },
+      { key: "disp.3.name", label: "Nom", kind: "text", section: "Dispositif 3 : FIP", defaultValue: "FIP (Fonds d'investissement de proximité)" },
+      { key: "disp.3.intro", label: "Introduction", kind: "text", section: "Dispositif 3 : FIP", multiline: true, defaultValue: "Ces fonds permettent de diversifier votre investissement dans le non&nbsp;coté tout en bénéficiant d'avantages fiscaux." },
+      { key: "disp.3.reduction.value", label: "Réduction — chiffre", kind: "text", section: "Dispositif 3 : FIP", defaultValue: "30" },
+      { key: "disp.3.reduction.suffix", label: "Réduction — symbole", kind: "text", section: "Dispositif 3 : FIP", defaultValue: "%" },
+      { key: "disp.3.reduction.label", label: "Réduction — légende", kind: "text", section: "Dispositif 3 : FIP", defaultValue: "FIP Corse uniquement" },
+      { key: "disp.3.item.1", label: "Puce 1", kind: "richtext", section: "Dispositif 3 : FIP", defaultValue: "La réduction d'impôt pour les FIP a été <strong>supprimée</strong>, à l'exception du <strong>FIP Corse</strong>" },
+      { key: "disp.3.item.2", label: "Puce 2", kind: "richtext", section: "Dispositif 3 : FIP", defaultValue: "<strong>Corse&nbsp;: réduction d'impôt de 30&nbsp;%</strong> avec les mêmes plafonds que les FCPI" },
+      { key: "disp.3.item.3", label: "Puce 3", kind: "richtext", section: "Dispositif 3 : FIP", defaultValue: "Engagement de conservation&nbsp;: 5&nbsp;ans minimum" },
+      // JEI / JEIC / JEIR — en-tête + liste
+      { key: "jei.eyebrow", label: "Sur-titre", kind: "text", section: "JEI / JEIC / JEIR", defaultValue: "Nouveaux dispositifs 2024-2028" },
+      { key: "jei.title", label: "Titre", kind: "text", section: "JEI / JEIC / JEIR", help: "Mot entre {accolades} = orange.", defaultValue: "Les dispositifs rénovés {JEI / JEIC / JEIR}" },
+      { key: "jei.intro", label: "Introduction", kind: "text", section: "JEI / JEIC / JEIR", multiline: true, defaultValue: "Grâce aux travaux de Paul Midy (mission «&nbsp;soutien à l'investissement dans les startups et PME innovantes&nbsp;») et aux dispositions de la loi de finances pour 2024-2028, on voit les évolutions suivantes&nbsp;:" },
+      { key: "jei.item.1", label: "Puce 1", kind: "richtext", section: "JEI / JEIC / JEIR", defaultValue: "Le statut JEI est étendu et deux nouvelles catégories sont créées&nbsp;: <strong>JEIC</strong> (Jeune Entreprise d'Innovation et de Croissance) pour des entreprises avec un niveau de R&D modéré, et <strong>JEIR</strong> (Jeune Entreprise d'Innovation de Rupture) pour les «&nbsp;deeptech&nbsp;» ou entreprises avec dépenses de R&D élevées (≥&nbsp;30&nbsp;% des charges) et souvent plus de durée." },
+      { key: "jei.item.2", label: "Puce 2", kind: "richtext", section: "JEI / JEIC / JEIR", defaultValue: "Pour les investisseurs particuliers&nbsp;: réduction d'impôt sur le revenu en fonction de la catégorie de l'entreprise investie." },
+      { key: "jei.item.3", label: "Puce 3", kind: "richtext", section: "JEI / JEIC / JEIR", defaultValue: "Conditions de durée de détention des titres, plafonds, etc." },
+      // JEI — conditions entreprise (encadré)
+      { key: "jei.conditions.label", label: "Encadré — titre", kind: "text", section: "JEI — conditions entreprise", defaultValue: "Conditions pour l'entreprise éligible" },
+      { key: "jei.conditions.intro", label: "Encadré — introduction", kind: "text", section: "JEI — conditions entreprise", multiline: true, defaultValue: "Pour que vous (investisseur) puissiez bénéficier, l'entreprise cible doit remplir des critères tels que&nbsp;:" },
+      { key: "jei.conditions.1", label: "Puce 1", kind: "richtext", section: "JEI — conditions entreprise", defaultValue: "Être une PME au sens européen (ex&nbsp;: moins de 250&nbsp;salariés, CA &lt;&nbsp;50&nbsp;M€ ou total bilan &lt;&nbsp;43&nbsp;M€) à la date de sa création ou de l'éligibilité." },
+      { key: "jei.conditions.2", label: "Puce 2", kind: "richtext", section: "JEI — conditions entreprise", defaultValue: "Être jeune (moins de 8&nbsp;ans en règle générale, ou selon les nouveaux statuts jusqu'à 12&nbsp;ans pour les JEIR)" },
+      { key: "jei.conditions.3", label: "Puce 3", kind: "richtext", section: "JEI — conditions entreprise", defaultValue: "Dans le statut JEIR&nbsp;: consacrer au moins 30&nbsp;% des dépenses aux travaux de R&D." },
+      // JEI — avantages investisseur (encadré)
+      { key: "jei.avantages.label", label: "Encadré — titre", kind: "text", section: "JEI — avantages investisseur", defaultValue: "Avantages pour un particulier-investisseur" },
+      { key: "jei.avantages.1", label: "Puce 1", kind: "richtext", section: "JEI — avantages investisseur", defaultValue: "Si vous investissez dans une entreprise éligible (JEI, JEIC ou JEIR) <strong>entre le 1er&nbsp;janvier 2024 et le 31&nbsp;décembre 2028</strong>&nbsp;: pour les JEIC&nbsp;: réduction de 30&nbsp;% du montant investi. Pour les JEIR&nbsp;: réduction possible jusqu'à 50&nbsp;% du montant investi." },
+      { key: "jei.avantages.2", label: "Puce 2", kind: "richtext", section: "JEI — avantages investisseur", defaultValue: "Plafonds&nbsp;: pour les JEIC&nbsp;: 75&nbsp;000&nbsp;€ par personne seule, 150&nbsp;000&nbsp;€ pour un couple. Pour les JEIR&nbsp;: 50&nbsp;000&nbsp;€ par personne seule, 100&nbsp;000&nbsp;€ pour un couple." },
+      { key: "jei.avantages.3", label: "Puce 3", kind: "richtext", section: "JEI — avantages investisseur", defaultValue: "Le montant total de la réduction d'impôt ne peut dépasser 50&nbsp;000&nbsp;€ par foyer fiscal sur la période 2024-2028 (soit max ~10&nbsp;000&nbsp;€/an pour 5&nbsp;ans)." },
+      { key: "jei.avantages.4", label: "Puce 4", kind: "richtext", section: "JEI — avantages investisseur", defaultValue: "Conditions de détention&nbsp;: les titres doivent être conservés un certain temps (ex&nbsp;: minimum 5&nbsp;ans) pour que la réduction reste valable." },
+      { key: "jei.avantages.5", label: "Puce 5", kind: "richtext", section: "JEI — avantages investisseur", defaultValue: "Le dispositif n'entre pas dans le plafonnement global des niches fiscales." },
+      // JEI — points de vigilance
+      { key: "vigilance.label", label: "Titre de l'encadré", kind: "text", section: "JEI — points de vigilance", defaultValue: "Points de vigilance" },
+      { key: "vigilance.items", label: "Puces (une ligne = une puce)", kind: "text", section: "JEI — points de vigilance", multiline: true, defaultValue: "Ces avantages fiscaux ne doivent pas être le seul critère d'investissement.\nMutualisation et diversification sont clés dans une stratégie d'investissement prudente, ce qui est le cas par nature dans les fonds.\nLe risque de perte en capital existe.\nLiquidité limitée pendant la période de blocage." },
+      // Transmission — en-tête
+      { key: "transmission.eyebrow", label: "Sur-titre", kind: "text", section: "Transmission — en-tête", defaultValue: "Transmission" },
+      { key: "transmission.title", label: "Titre", kind: "text", section: "Transmission — en-tête", help: "Mot entre {accolades} = orange.", defaultValue: "Avantages en matière de {transmission}" },
+      { key: "transmission.intro", label: "Introduction", kind: "text", section: "Transmission — en-tête", multiline: true, defaultValue: "Le non&nbsp;coté offre des opportunités intéressantes pour optimiser la transmission de votre patrimoine." },
+      // Transmission 1 : Pacte Dutreil
+      { key: "trans.1.name", label: "Nom", kind: "text", section: "Transmission 1 : Pacte Dutreil", defaultValue: "Pacte Dutreil" },
+      { key: "trans.1.badge", label: "Badge", kind: "text", section: "Transmission 1 : Pacte Dutreil", defaultValue: "75 % d'abattement" },
+      { key: "trans.1.intro", label: "Introduction", kind: "text", section: "Transmission 1 : Pacte Dutreil", multiline: true, defaultValue: "Ce dispositif permet de transmettre des titres d'entreprise avec un abattement fiscal majeur." },
+      { key: "trans.1.item.1", label: "Puce 1", kind: "richtext", section: "Transmission 1 : Pacte Dutreil", defaultValue: "Abattement&nbsp;: 75&nbsp;% de la valeur des titres transmis" },
+      { key: "trans.1.item.2", label: "Puce 2", kind: "richtext", section: "Transmission 1 : Pacte Dutreil", defaultValue: "Conditions&nbsp;: engagement collectif de conservation (2&nbsp;ans) puis engagement individuel (4&nbsp;ans)" },
+      { key: "trans.1.item.3", label: "Puce 3", kind: "richtext", section: "Transmission 1 : Pacte Dutreil", defaultValue: "Application en donation ou succession" },
+      { key: "trans.1.item.4", label: "Puce 4", kind: "richtext", section: "Transmission 1 : Pacte Dutreil", defaultValue: "Particulièrement adapté aux entreprises familiales" },
+      // Transmission 2 : Donation avec réserve d'usufruit
+      { key: "trans.2.name", label: "Nom", kind: "text", section: "Transmission 2 : Donation avec réserve d'usufruit", defaultValue: "Donation avec réserve d'usufruit" },
+      { key: "trans.2.badge", label: "Badge", kind: "text", section: "Transmission 2 : Donation avec réserve d'usufruit", defaultValue: "Optimisation patrimoniale" },
+      { key: "trans.2.intro", label: "Introduction", kind: "text", section: "Transmission 2 : Donation avec réserve d'usufruit", multiline: true, defaultValue: "Cette technique permet d'optimiser la transmission tout en conservant les revenus." },
+      { key: "trans.2.item.1", label: "Puce 1", kind: "richtext", section: "Transmission 2 : Donation avec réserve d'usufruit", defaultValue: "Taxation sur la valeur de la nue-propriété uniquement (selon l'âge du donateur)" },
+      { key: "trans.2.item.2", label: "Puce 2", kind: "richtext", section: "Transmission 2 : Donation avec réserve d'usufruit", defaultValue: "Exemple&nbsp;: à 60&nbsp;ans, la nue-propriété représente 50&nbsp;% de la valeur" },
+      { key: "trans.2.item.3", label: "Puce 3", kind: "richtext", section: "Transmission 2 : Donation avec réserve d'usufruit", defaultValue: "Conservation des dividendes par le donateur" },
+      { key: "trans.2.item.4", label: "Puce 4", kind: "richtext", section: "Transmission 2 : Donation avec réserve d'usufruit", defaultValue: "Reconstitution automatique de la pleine propriété au décès" },
+      // Transmission 3 : Abattements de droit commun
+      { key: "trans.3.name", label: "Nom", kind: "text", section: "Transmission 3 : Abattements de droit commun", defaultValue: "Abattements de droit commun" },
+      { key: "trans.3.badge", label: "Badge", kind: "text", section: "Transmission 3 : Abattements de droit commun", defaultValue: "100 000 € / 15 ans" },
+      { key: "trans.3.intro", label: "Introduction", kind: "text", section: "Transmission 3 : Abattements de droit commun", multiline: true, help: "Laisser vide si aucune introduction.", defaultValue: "" },
+      { key: "trans.3.item.1", label: "Puce 1", kind: "richtext", section: "Transmission 3 : Abattements de droit commun", defaultValue: "Abattement tous les 15&nbsp;ans&nbsp;: 100&nbsp;000&nbsp;€ par parent et par enfant" },
+      { key: "trans.3.item.2", label: "Puce 2", kind: "richtext", section: "Transmission 3 : Abattements de droit commun", defaultValue: "Cumul possible avec le Pacte Dutreil" },
+      { key: "trans.3.item.3", label: "Puce 3", kind: "richtext", section: "Transmission 3 : Abattements de droit commun", defaultValue: "Application sur tous types de titres" },
+      // FAQ
+      { key: "faq.eyebrow", label: "Sur-titre", kind: "text", section: "FAQ", defaultValue: "FAQ" },
+      { key: "faq.title", label: "Titre", kind: "text", section: "FAQ", help: "Mot entre {accolades} = orange.", defaultValue: "Questions {fréquentes}" },
+      { key: "faq.1.q", label: "Question 1", kind: "text", section: "FAQ", defaultValue: "Quelle est la différence entre IR-PME et FCPI&nbsp;?" },
+      { key: "faq.1.a", label: "Réponse 1", kind: "richtext", section: "FAQ", defaultValue: "<p>L'IR-PME permet d'investir directement au capital d'une PME avec une réduction d'impôt de 18&nbsp;% (jusqu'à 9&nbsp;000&nbsp;€ ou 18&nbsp;000&nbsp;€ pour un couple). Le FCPI est un fonds qui mutualise votre investissement dans plusieurs PME innovantes avec une réduction de 25&nbsp;% (plafonnée à 3&nbsp;000&nbsp;€ ou 6&nbsp;000&nbsp;€). L'IR-PME offre une réduction maximale plus importante mais concentre le risque, tandis que le FCPI diversifie automatiquement avec une gestion professionnelle.</p>" },
+      { key: "faq.2.q", label: "Question 2", kind: "text", section: "FAQ", defaultValue: "Peut-on cumuler plusieurs avantages fiscaux la même année&nbsp;?" },
+      { key: "faq.2.a", label: "Réponse 2", kind: "richtext", section: "FAQ", defaultValue: "<p>Oui, vous pouvez cumuler différents dispositifs fiscaux. Par exemple, vous pouvez investir dans un FCPI (réduction de 3&nbsp;000&nbsp;€) et en direct via IR-PME (réduction de 9&nbsp;000&nbsp;€) la même année. En revanche, les plafonds sont distincts et vous devez respecter l'engagement de conservation de 5&nbsp;ans minimum pour chaque investissement. Attention à bien vérifier votre capacité à bloquer ces montants sur la durée.</p>" },
+      { key: "faq.3.q", label: "Question 3", kind: "text", section: "FAQ", defaultValue: "Comment fonctionne la donation avec réserve d'usufruit&nbsp;?" },
+      { key: "faq.3.a", label: "Réponse 3", kind: "richtext", section: "FAQ", defaultValue: "<p>Cette technique permet de donner la nue-propriété de vos titres tout en conservant l'usufruit (et donc les revenus). Vous êtes taxé uniquement sur la valeur de la nue-propriété, qui dépend de votre âge&nbsp;: par exemple, à 60&nbsp;ans, elle représente 50&nbsp;% de la valeur totale. Vous continuez à percevoir les dividendes votre vie durant, et à votre décès, vos enfants récupèrent automatiquement la pleine propriété sans frais supplémentaires.</p>" },
+      { key: "faq.4.q", label: "Question 4", kind: "text", section: "FAQ", defaultValue: "Qu'est-ce que le Pacte Dutreil et pour qui est-il intéressant&nbsp;?" },
+      { key: "faq.4.a", label: "Réponse 4", kind: "richtext", section: "FAQ", defaultValue: "<p>Le Pacte Dutreil permet de transmettre des titres d'entreprise avec un abattement fiscal de 75&nbsp;% de leur valeur, en donation ou en succession. Il nécessite un engagement collectif de conservation de 2&nbsp;ans, puis un engagement individuel de 4&nbsp;ans. Ce dispositif est particulièrement avantageux pour les entreprises familiales et peut se cumuler avec les abattements de droit commun (100&nbsp;000&nbsp;€ par parent et par enfant tous les 15&nbsp;ans).</p>" },
+    ],
+  };

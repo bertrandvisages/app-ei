@@ -24,6 +24,10 @@ import { page as questQue } from "./site-pages-extra/quest-que-le-non-cote";
 import { page as pourquoiInvestir } from "./site-pages-extra/pourquoi-investir-dans-le-non-cote";
 import { page as aQuiSadresse } from "./site-pages-extra/a-qui-sadresse-t-il";
 import { page as lesActeurs } from "./site-pages-extra/les-acteurs-et-lecosysteme";
+import { page as fiscaliteDeBase } from "./site-pages-extra/fiscalite-de-base";
+import { page as fiscaliteParSupport } from "./site-pages-extra/fiscalite-par-support";
+import { page as avantagesFiscaux } from "./site-pages-extra/avantages-fiscaux";
+import { page as exemplesChiffres } from "./site-pages-extra/exemples-chiffres";
 
 export type ZoneKind = "text" | "richtext" | "image";
 
@@ -397,6 +401,10 @@ export const SITE_PAGES: SitePageDef[] = [
   pourquoiInvestir,
   aQuiSadresse,
   lesActeurs,
+  fiscaliteDeBase,
+  fiscaliteParSupport,
+  avantagesFiscaux,
+  exemplesChiffres,
 ];
 
 export function getSitePage(key: string): SitePageDef | undefined {
