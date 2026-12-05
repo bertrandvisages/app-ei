@@ -55,6 +55,8 @@ interface Contribution {
   image_id: number | null;
   seo_title: string;
   seo_description: string;
+  // Description de la couverture, pour l'attribut alt et og:image:alt.
+  cover_alt: string;
   // Extrait choisi a la main pour la carte du site. "" = le site derive le
   // resume du debut du corps.
   excerpt: string;
@@ -131,6 +133,7 @@ export default function DossiersPage() {
   // Nouveau flow Gemini : prompt libre + URL de la cover sélectionnée
   const [editPrompt, setEditPrompt] = useState("");
   const [editCoverUrl, setEditCoverUrl] = useState("");
+  const [editCoverAlt, setEditCoverAlt] = useState("");
   const [genCandidates, setGenCandidates] = useState<Record<string, string[]>>({});
   const [isAdmin, setIsAdmin] = useState(false);
   const [generatingSeo, setGeneratingSeo] = useState(false);
@@ -407,6 +410,7 @@ export default function DossiersPage() {
       setEditSeoTitle(contrib.seo_title || "");
       setEditSeoDesc(contrib.seo_description || "");
       setEditExcerpt(contrib.excerpt || "");
+      setEditCoverAlt(contrib.cover_alt || "");
       setEditTheme(contrib.theme || "");
       setEditSujet(contrib.sujet || "");
       // Datetime picker : convertit ISO UTC → "YYYY-MM-DDTHH:mm" en
@@ -567,6 +571,7 @@ export default function DossiersPage() {
           // Envoye meme vide : c'est ainsi qu'on efface un extrait pour
           // revenir au resume automatique.
           excerpt: editExcerpt,
+          cover_alt: editCoverAlt,
           revised_at: editRevisedAt || null,
           theme: editTheme || null,
           sujet: editSujet || null,
@@ -593,6 +598,7 @@ export default function DossiersPage() {
               seo_title: editSeoTitle,
               seo_description: editSeoDesc,
               excerpt: editExcerpt,
+              cover_alt: editCoverAlt,
               revised_at: editRevisedAt || null,
               theme: editTheme || null,
               sujet: editSujet || null,
@@ -1444,6 +1450,28 @@ export default function DossiersPage() {
                                 JPG, PNG, WebP… 5 MB max. Convertie automatiquement en AVIF.
                               </p>
                             </div>
+                          </div>
+                          <div className="rounded-md border p-4 space-y-3 bg-muted/30">
+                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                              Texte alternatif de la couverture
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Décrit l'image pour Google Images et pour les
+                              lecteurs d'écran, et accompagne l'aperçu lors d'un
+                              partage. Laissé vide, l'image est traitée comme
+                              décorative, ce qui est le bon choix si elle
+                              n'apporte rien au sens : ne remplis ce champ que
+                              si l'image dit quelque chose.
+                            </p>
+                            <Input
+                              value={editCoverAlt}
+                              onChange={(e) => setEditCoverAlt(e.target.value)}
+                              placeholder="Ex. : une poignée de main devant un chantier de construction"
+                              maxLength={160}
+                            />
+                            <p className="text-[10px] text-muted-foreground text-right">
+                              {editCoverAlt.length}/160
+                            </p>
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div className="space-y-2 md:col-span-2">

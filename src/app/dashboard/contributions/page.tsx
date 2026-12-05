@@ -35,6 +35,8 @@ interface Contribution {
   slug: string;
   content: string;
   citation: string;
+  // Description de la couverture, pour l'attribut alt et og:image:alt.
+  cover_alt: string;
   status: string;
   is_modified?: boolean;
   homepage: boolean;
@@ -94,6 +96,7 @@ export default function ContributionsPage() {
   const [editAuthorId, setEditAuthorId] = useState<string>("");
   const [editAuthorId2, setEditAuthorId2] = useState<string>("");
   const [editCoverUrl, setEditCoverUrl] = useState("");
+  const [editCoverAlt, setEditCoverAlt] = useState("");
   const [genCandidates, setGenCandidates] = useState<Record<string, string[]>>({});
   const [generatingCitation, setGeneratingCitation] = useState(false);
   const [editSlug, setEditSlug] = useState("");
@@ -327,6 +330,7 @@ export default function ContributionsPage() {
       setEditTitle(contrib.title);
       setEditContent(contrib.content);
       setEditCitation(contrib.citation || "");
+      setEditCoverAlt(contrib.cover_alt || "");
       setEditAuthorId(contrib.author || "");
       setEditAuthorId2(contrib.author2 || "");
       setEditCoverUrl(contrib.image || "");
@@ -479,6 +483,7 @@ export default function ContributionsPage() {
           title: editTitle,
           content: editContent,
           citation: editCitation,
+          cover_alt: editCoverAlt,
           author_id: editAuthorId || null,
           author_id_2: editAuthorId2 || null,
           seo_title: editSeoTitle || undefined,
@@ -500,6 +505,7 @@ export default function ContributionsPage() {
               title: editTitle,
               content: editContent,
               citation: editCitation,
+              cover_alt: editCoverAlt,
               author: editAuthorId,
               author2: editAuthorId2 || null,
               // Resync du SEO local, sinon rouvrir l'edition sans recharger la
@@ -1174,6 +1180,28 @@ export default function ContributionsPage() {
                                 ))}
                               </select>
                             </div>
+                          </div>
+                          <div className="rounded-md border p-4 space-y-3 bg-muted/30">
+                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                              Texte alternatif de la couverture
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Décrit l'image pour Google Images et pour les
+                              lecteurs d'écran, et accompagne l'aperçu lors d'un
+                              partage. Laissé vide, l'image est traitée comme
+                              décorative, ce qui est le bon choix si elle
+                              n'apporte rien au sens : ne remplis ce champ que
+                              si l'image dit quelque chose.
+                            </p>
+                            <Input
+                              value={editCoverAlt}
+                              onChange={(e) => setEditCoverAlt(e.target.value)}
+                              placeholder="Ex. : une poignée de main devant un chantier de construction"
+                              maxLength={160}
+                            />
+                            <p className="text-[10px] text-muted-foreground text-right">
+                              {editCoverAlt.length}/160
+                            </p>
                           </div>
                           <div className="space-y-2">
                             <Label className="text-xs font-medium text-muted-foreground">

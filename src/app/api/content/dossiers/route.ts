@@ -12,6 +12,7 @@ type DossierRow = {
   description: string | null;
   excerpt: string | null;
   cover_image_url: string | null;
+  cover_alt: string | null;
   seo_title: string | null;
   seo_description: string | null;
   author_id: string | null;
@@ -30,7 +31,7 @@ type DossierRow = {
 };
 
 const SELECT_COLS =
-  "id, wp_id, slug, title, description, excerpt, cover_image_url, seo_title, seo_description, author_id, author_id_2, sort_order, homepage, status, published_at, first_published_at, scheduled_publish_at, theme, sujet, revised_at, created_at, updated_at";
+  "id, wp_id, slug, title, description, excerpt, cover_image_url, cover_alt, seo_title, seo_description, author_id, author_id_2, sort_order, homepage, status, published_at, first_published_at, scheduled_publish_at, theme, sujet, revised_at, created_at, updated_at";
 
 function isModifiedSincePublish(d: DossierRow): boolean {
   if (d.status !== "publie" || !d.published_at || !d.updated_at) return false;
@@ -59,6 +60,7 @@ function toApiShape(d: DossierRow) {
     link: "",
     slug: d.slug,
     image: d.cover_image_url ?? "",
+    cover_alt: d.cover_alt ?? "",
     image_id: null,
     excerpt: d.excerpt ?? "",
     seo_title: d.seo_title ?? "",
@@ -232,6 +234,10 @@ export async function PUT(request: Request) {
     updatePayload.seo_title = body.seo_title || null;
   if (body.seo_description !== undefined)
     updatePayload.seo_description = body.seo_description || null;
+  // Texte alternatif de la couverture. Vide = null, et le site traite
+  // l'image comme decorative (alt=""), ce qui est correct pour un fond.
+  if (body.cover_alt !== undefined)
+    updatePayload.cover_alt = body.cover_alt || null;
   // Extrait affiche sur les cartes du site. Vide = null, et le site retombe
   // sur le debut du corps du dossier (cf. getExcerpt dans lenoncote).
   if (body.excerpt !== undefined)

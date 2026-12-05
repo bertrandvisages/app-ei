@@ -16,6 +16,7 @@ type ContribRow = {
   excerpt: string | null;
   citation: string | null;
   cover_image_url: string | null;
+  cover_alt: string | null;
   seo_title: string | null;
   seo_description: string | null;
   homepage: boolean;
@@ -29,7 +30,7 @@ type ContribRow = {
 };
 
 const SELECT_COLS =
-  "id, wp_id, dossier_id, author_id, author_id_2, slug, title, content, excerpt, citation, cover_image_url, seo_title, seo_description, homepage, status, published_at, first_published_at, scheduled_publish_at, revised_at, created_at, updated_at";
+  "id, wp_id, dossier_id, author_id, author_id_2, slug, title, content, excerpt, citation, cover_image_url, cover_alt, seo_title, seo_description, homepage, status, published_at, first_published_at, scheduled_publish_at, revised_at, created_at, updated_at";
 
 // Modifié = publié mais updated_at postérieur à published_at (tolérance 2s)
 function isModifiedSincePublish(c: ContribRow): boolean {
@@ -58,6 +59,7 @@ function toApiShape(c: ContribRow) {
     link: "",
     slug: c.slug,
     image: c.cover_image_url ?? "",
+    cover_alt: c.cover_alt ?? "",
     image_id: null,
     seo_title: c.seo_title ?? "",
     seo_description: c.seo_description ?? "",
@@ -222,6 +224,10 @@ export async function PUT(request: Request) {
   // le fallback côté site Astro (qui retombe sur title/citation/excerpt si null).
   if (body.seo_title !== undefined)
     updatePayload.seo_title = body.seo_title || null;
+  // Texte alternatif de la couverture. Vide = null, le site traite alors
+  // l'image comme decorative (alt="").
+  if (body.cover_alt !== undefined)
+    updatePayload.cover_alt = body.cover_alt || null;
   if (body.seo_description !== undefined)
     updatePayload.seo_description = body.seo_description || null;
   // Date de mise a jour editoriale, saisie a la main. null = jamais mise a
