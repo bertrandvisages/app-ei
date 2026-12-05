@@ -32,6 +32,16 @@ export function PageZonesEditor({ pageKey }: { pageKey: string }) {
   const [dirty, setDirty] = useState(false);
   const [uploadingZone, setUploadingZone] = useState<string | null>(null);
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+  // Sections repliées par défaut (Set des sections OUVERTES).
+  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
+
+  const toggleSection = (name: string) =>
+    setOpenSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
 
   useEffect(() => {
     if (!def) return;
@@ -171,33 +181,89 @@ export function PageZonesEditor({ pageKey }: { pageKey: string }) {
       {loading ? (
         <p className="text-sm text-gray-400">Chargement…</p>
       ) : (
-        <div className="space-y-6">
-          {pageZones(def).map((z, i, arr) => (
-            <div key={z.key}>
-              {z.section && z.section !== arr[i - 1]?.section && (
-                <h2
-                  className={`mb-3 border-b pb-1 text-[11px] font-semibold uppercase tracking-widest text-gray-400 ${
-                    i > 0 ? "mt-8" : ""
-                  }`}
+        (() => {
+          const SECTIONLESS = "Contenu de la page";
+          const sections: { name: string; zones: ZoneDef[] }[] = [];
+          for (const z of pageZones(def)) {
+            const name = z.section ?? SECTIONLESS;
+            let s = sections.find((x) => x.name === name);
+            if (!s) {
+              s = { name, zones: [] };
+              sections.push(s);
+            }
+            s.zones.push(z);
+          }
+          const allOpen = sections.every((s) => openSections.has(s.name));
+          return (
+            <div>
+              <div className="mb-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenSections(
+                      allOpen ? new Set() : new Set(sections.map((s) => s.name))
+                    )
+                  }
+                  className="text-xs font-medium text-gray-500 hover:text-[#E35205]"
                 >
-                  {z.section}
-                </h2>
-              )}
-              <ZoneField
-                zone={z}
-                state={state[z.key] ?? { value: "", alt: "" }}
-                uploading={uploadingZone === z.key}
-                onText={(v) => setZone(z.key, { value: v })}
-                onAlt={(v) => setZone(z.key, { alt: v })}
-                onPickImage={() => fileInputs.current[z.key]?.click()}
-                registerInput={(el) => {
-                  fileInputs.current[z.key] = el;
-                }}
-                onFile={(file) => handleUpload(z.key, file)}
-              />
+                  {allOpen ? "Tout replier" : "Tout déplier"}
+                </button>
+              </div>
+              <div className="space-y-3">
+                {sections.map((sec) => {
+                  const open = openSections.has(sec.name);
+                  return (
+                    <div
+                      key={sec.name}
+                      className="overflow-hidden rounded-lg border bg-white"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleSection(sec.name)}
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50"
+                      >
+                        <span className="text-sm font-semibold text-[#101820]">
+                          {sec.name}
+                        </span>
+                        <span className="flex items-center gap-2 text-xs text-gray-400">
+                          {sec.zones.length} zone{sec.zones.length > 1 ? "s" : ""}
+                          <svg
+                            className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth={2}
+                            stroke="currentColor"
+                          >
+                            <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                          </svg>
+                        </span>
+                      </button>
+                      {open && (
+                        <div className="space-y-5 border-t px-4 py-4">
+                          {sec.zones.map((z) => (
+                            <ZoneField
+                              key={z.key}
+                              zone={z}
+                              state={state[z.key] ?? { value: "", alt: "" }}
+                              uploading={uploadingZone === z.key}
+                              onText={(v) => setZone(z.key, { value: v })}
+                              onAlt={(v) => setZone(z.key, { alt: v })}
+                              onPickImage={() => fileInputs.current[z.key]?.click()}
+                              registerInput={(el) => {
+                                fileInputs.current[z.key] = el;
+                              }}
+                              onFile={(file) => handleUpload(z.key, file)}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          ))}
-        </div>
+          );
+        })()
       )}
 
       {/* Barre d'enregistrement collante */}
@@ -242,7 +308,7 @@ function ZoneField({
   onFile: (file: File) => void;
 }) {
   return (
-    <div className="rounded-lg border bg-white p-4">
+    <div>
       <div className="mb-2">
         <label className="text-sm font-semibold text-[#101820]">
           {zone.label}
@@ -252,7 +318,16 @@ function ZoneField({
         )}
       </div>
 
-      {zone.kind === "text" && (
+      {zone.kind === "text" && zone.multiline && (
+        <textarea
+          value={state.value}
+          onChange={(e) => onText(e.target.value)}
+          rows={Math.max(3, state.value.split("\n").length)}
+          className="w-full rounded-md border px-3 py-2 text-sm focus:border-[#E35205] focus:outline-none"
+        />
+      )}
+
+      {zone.kind === "text" && !zone.multiline && (
         <input
           type="text"
           value={state.value}
