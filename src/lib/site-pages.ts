@@ -134,6 +134,106 @@ export const SITE_PAGES: SitePageDef[] = [
       },
     ],
   },
+  {
+    key: "nous-contacter",
+    label: "Nous contacter",
+    group: "Pages éditoriales",
+    path: "/nous-contacter",
+    zones: [
+      {
+        key: "hero.eyebrow",
+        label: "Sur-titre (eyebrow)",
+        kind: "text",
+        defaultValue: "Contact",
+      },
+      {
+        key: "hero.subtitle",
+        label: "Sous-titre d'introduction",
+        kind: "richtext",
+        defaultValue:
+          'Une question, une suggestion ou une demande de partenariat ? Écrivez-nous via le formulaire ci-dessous ou directement à <a href="mailto:contact@lenoncote.fr">contact@lenoncote.fr</a>.',
+      },
+      {
+        key: "success.titre",
+        label: "Message de succès — titre",
+        kind: "text",
+        defaultValue: "Merci pour votre message !",
+      },
+      {
+        key: "success.texte",
+        label: "Message de succès — texte",
+        kind: "text",
+        defaultValue:
+          "Nous l'avons bien reçu et reviendrons vers vous dès que possible.",
+      },
+    ],
+  },
+  {
+    key: "cgu",
+    label: "CGU",
+    group: "Pages légales",
+    path: "/cgu",
+    zones: [
+      {
+        key: "titre",
+        label: "Titre de la page",
+        kind: "text",
+        defaultValue: "Conditions Générales d'Utilisation",
+      },
+      {
+        key: "header",
+        label: "En-tête (site, URL, date)",
+        kind: "richtext",
+        help: "Le corps juridique (articles) reste géré dans le code.",
+        defaultValue:
+          'Site : Université du non coté — URL : <a href="https://www.lenoncote.fr">www.lenoncote.fr</a><br>Dernière mise à jour : 6 février 2026',
+      },
+    ],
+  },
+  {
+    key: "politique-de-confidentialite",
+    label: "Politique de confidentialité",
+    group: "Pages légales",
+    path: "/politique-de-confidentialite",
+    zones: [
+      {
+        key: "titre",
+        label: "Titre de la page",
+        kind: "text",
+        defaultValue: "Politique de Confidentialité",
+      },
+      {
+        key: "header",
+        label: "En-tête (site, URL, date)",
+        kind: "richtext",
+        help: "Le corps (sections numérotées) reste géré dans le code.",
+        defaultValue:
+          'Site : Université du non coté — URL : <a href="https://www.lenoncote.fr">www.lenoncote.fr</a><br>Dernière mise à jour : 6 février 2026',
+      },
+    ],
+  },
+  {
+    key: "politique-de-cookies-ue",
+    label: "Politique de cookies",
+    group: "Pages légales",
+    path: "/politique-de-cookies-ue",
+    zones: [
+      {
+        key: "titre",
+        label: "Titre de la page",
+        kind: "text",
+        defaultValue: "Politique de cookies",
+      },
+      {
+        key: "header",
+        label: "En-tête (site, URL, date)",
+        kind: "richtext",
+        help: "Le corps (sections + tableau) et la note EEA restent gérés dans le code.",
+        defaultValue:
+          'Site : Université du non coté<br>URL : <a href="https://www.lenoncote.fr">www.lenoncote.fr</a><br>Dernière mise à jour : 18 novembre 2026',
+      },
+    ],
+  },
 ];
 
 export function getSitePage(key: string): SitePageDef | undefined {
