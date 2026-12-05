@@ -28,6 +28,11 @@ import { page as fiscaliteDeBase } from "./site-pages-extra/fiscalite-de-base";
 import { page as fiscaliteParSupport } from "./site-pages-extra/fiscalite-par-support";
 import { page as avantagesFiscaux } from "./site-pages-extra/avantages-fiscaux";
 import { page as exemplesChiffres } from "./site-pages-extra/exemples-chiffres";
+import { page as evaluerSonProfil } from "./site-pages-extra/evaluer-son-profil";
+import { page as vosDroits } from "./site-pages-extra/vos-droits";
+import { page as questionsASePoser } from "./site-pages-extra/questions-a-se-poser";
+import { page as erreursAEviter } from "./site-pages-extra/erreurs-a-eviter";
+import { page as commentInvestir } from "./site-pages-extra/comment-investir-concretement";
 
 export type ZoneKind = "text" | "richtext" | "image";
 
@@ -405,6 +410,11 @@ export const SITE_PAGES: SitePageDef[] = [
   fiscaliteParSupport,
   avantagesFiscaux,
   exemplesChiffres,
+  evaluerSonProfil,
+  vosDroits,
+  questionsASePoser,
+  erreursAEviter,
+  commentInvestir,
 ];
 
 export function getSitePage(key: string): SitePageDef | undefined {
