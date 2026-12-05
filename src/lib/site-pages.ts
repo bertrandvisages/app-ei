@@ -20,6 +20,10 @@ import { page as infrastructures } from "./site-pages-extra/infrastructures";
 import { page as marcheSecondaire } from "./site-pages-extra/marche-secondaire";
 import { page as fondsMultiActifs } from "./site-pages-extra/fonds-multi-actifs";
 import { page as actifsAlternatifs } from "./site-pages-extra/actifs-alternatifs";
+import { page as questQue } from "./site-pages-extra/quest-que-le-non-cote";
+import { page as pourquoiInvestir } from "./site-pages-extra/pourquoi-investir-dans-le-non-cote";
+import { page as aQuiSadresse } from "./site-pages-extra/a-qui-sadresse-t-il";
+import { page as lesActeurs } from "./site-pages-extra/les-acteurs-et-lecosysteme";
 
 export type ZoneKind = "text" | "richtext" | "image";
 
@@ -389,6 +393,10 @@ export const SITE_PAGES: SitePageDef[] = [
   marcheSecondaire,
   fondsMultiActifs,
   actifsAlternatifs,
+  questQue,
+  pourquoiInvestir,
+  aQuiSadresse,
+  lesActeurs,
 ];
 
 export function getSitePage(key: string): SitePageDef | undefined {
