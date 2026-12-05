@@ -21,6 +21,9 @@ export interface ZoneDef {
   /** Regroupement visuel dans l'éditeur (ex. « Héro », « FAQ »). */
   section?: string;
   help?: string;
+  /** kind "text" uniquement : rendu en textarea. Une ligne = un élément de
+   *  liste côté site (getZoneLines). */
+  multiline?: boolean;
   defaultValue?: string;
   defaultAlt?: string;
 }
@@ -276,6 +279,84 @@ export const SITE_PAGES: SitePageDef[] = [
         defaultValue:
           'Site : Université du non coté<br>URL : <a href="https://www.lenoncote.fr">www.lenoncote.fr</a><br>Dernière mise à jour : 18 novembre 2026',
       },
+    ],
+  },
+  {
+    key: "capital-investissement",
+    label: "Capital-investissement",
+    group: "Univers (piliers)",
+    path: "/capital-investissement",
+    seo: {
+      title: "Capital-investissement : les 4 stratégies du private equity",
+      description:
+        "Les 4 stratégies du capital-investissement : Venture Capital, Growth Capital, Buyout, Capital-retournement. Véhicules, risques et rendements.",
+    },
+    zones: [
+      // Héro
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/pme-1.avif", defaultAlt: "" },
+      { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Private Equity" },
+      { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Capital-{investissement}" },
+      { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Financer la croissance ou la transformation d'entreprises non cotées." },
+      // Introduction
+      { key: "intro.paragraph", label: "Paragraphe d'introduction", kind: "text", section: "Introduction", multiline: true, defaultValue: "Le capital-investissement regroupe différentes stratégies selon le stade de vie de l'entreprise. Les investissements se font principalement via des fonds spécialisés adaptés au profil de risque et aux objectifs de chaque investisseur." },
+      // Stratégies — en-tête
+      { key: "strategies.eyebrow", label: "Sur-titre", kind: "text", section: "Stratégies — en-tête", defaultValue: "Stratégies" },
+      { key: "strategies.title", label: "Titre", kind: "text", section: "Stratégies — en-tête", help: "Mot entre {accolades} = orange.", defaultValue: "Les 4 stratégies du {capital-investissement}" },
+      // Stratégie 1
+      { key: "strat.1.name", label: "Nom", kind: "text", section: "Stratégie 1 : Venture Capital", defaultValue: "Venture Capital" },
+      { key: "strat.1.subname", label: "Sous-titre (italique)", kind: "text", section: "Stratégie 1 : Venture Capital", defaultValue: "capital-risque" },
+      { key: "strat.1.cible", label: "Cible", kind: "text", section: "Stratégie 1 : Venture Capital", defaultValue: "Startups naissantes à fort potentiel d'innovation" },
+      { key: "strat.1.body", label: "Description", kind: "richtext", section: "Stratégie 1 : Venture Capital", defaultValue: "<p>Le capital-risque finance les startups naissantes qui développent des projets innovants mais encore fragiles. C'est l'investissement le plus risqué, mais aussi celui qui peut offrir les plus fortes plus-values si la société réussit.</p>" },
+      { key: "strat.1.exemple", label: "Exemple", kind: "text", section: "Stratégie 1 : Venture Capital", multiline: true, defaultValue: "Soutenir une jeune startup de biotechnologie avant la mise sur le marché de son premier médicament." },
+      { key: "strat.1.avantages", label: "Avantages (une ligne = une puce)", kind: "text", section: "Stratégie 1 : Venture Capital", multiline: true, defaultValue: "Potentiel de rendement très élevé\nParticipation à l'innovation\nDiversification du portefeuille\nAccompagnement de projets porteurs de sens" },
+      { key: "strat.1.inconvenients", label: "Inconvénients (une ligne = une puce)", kind: "text", section: "Stratégie 1 : Venture Capital", multiline: true, defaultValue: "Risque de perte totale important\nLiquidité très faible (blocage long)\nNécessite une expertise pointue\nHorizon d'investissement 8-15 ans" },
+      // Stratégie 2
+      { key: "strat.2.name", label: "Nom", kind: "text", section: "Stratégie 2 : Growth Capital", defaultValue: "Growth Capital" },
+      { key: "strat.2.subname", label: "Sous-titre (italique)", kind: "text", section: "Stratégie 2 : Growth Capital", defaultValue: "capital-développement" },
+      { key: "strat.2.cible", label: "Cible", kind: "text", section: "Stratégie 2 : Growth Capital", defaultValue: "PME déjà établies qui veulent accélérer leur croissance." },
+      { key: "strat.2.body", label: "Description", kind: "richtext", section: "Stratégie 2 : Growth Capital", defaultValue: "<p>Ce type de financement s'adresse à des entreprises déjà établies, qui ont besoin de fonds pour accélérer leur croissance.</p>" },
+      { key: "strat.2.exemple", label: "Exemple", kind: "text", section: "Stratégie 2 : Growth Capital", multiline: true, defaultValue: "Une PME locale qui veut se développer à l'international ou lancer une nouvelle gamme de produits." },
+      { key: "strat.2.avantages", label: "Avantages (une ligne = une puce)", kind: "text", section: "Stratégie 2 : Growth Capital", multiline: true, defaultValue: "Risque modéré (entreprises prouvées)\nVisibilité sur le business model\nCroissance accélérée observable\nRatio risque/rendement équilibré" },
+      { key: "strat.2.inconvenients", label: "Inconvénients (une ligne = une puce)", kind: "text", section: "Stratégie 2 : Growth Capital", multiline: true, defaultValue: "Rendements moins spectaculaires que le Venture\nDilution du capital pour les fondateurs\nDurée d'investissement moyenne (6-10 ans)\nNécessite une sélection rigoureuse" },
+      // Stratégie 3
+      { key: "strat.3.name", label: "Nom", kind: "text", section: "Stratégie 3 : Buyout", defaultValue: "Buyout" },
+      { key: "strat.3.subname", label: "Sous-titre (italique)", kind: "text", section: "Stratégie 3 : Buyout", defaultValue: "capital-transmission" },
+      { key: "strat.3.cible", label: "Cible", kind: "text", section: "Stratégie 3 : Buyout", defaultValue: "Rachat d'entreprises matures, souvent familiales." },
+      { key: "strat.3.body", label: "Description", kind: "richtext", section: "Stratégie 3 : Buyout", defaultValue: "<p>Dans un rachat d'entreprise (Buyout), l'investisseur prend une participation majoritaire pour accompagner un changement important : transmission familiale, restructuration ou développement stratégique.</p>" },
+      { key: "strat.3.exemple", label: "Exemple", kind: "text", section: "Stratégie 3 : Buyout", multiline: true, defaultValue: "Reprise d'une entreprise industrielle par un fonds d'investissement pour moderniser ses outils de production." },
+      { key: "strat.3.avantages", label: "Avantages (une ligne = une puce)", kind: "text", section: "Stratégie 3 : Buyout", multiline: true, defaultValue: "Entreprises matures et rentables\nFlux de trésorerie prévisibles\nRisque relativement maîtrisé\nHorizon moyen (5-7 ans)" },
+      { key: "strat.3.inconvenients", label: "Inconvénients (une ligne = une puce)", kind: "text", section: "Stratégie 3 : Buyout", multiline: true, defaultValue: "Tickets d'entrée élevés\nEffet de levier (endettement)\nSensibilité aux cycles économiques\nComplexité des opérations" },
+      // Stratégie 4
+      { key: "strat.4.name", label: "Nom", kind: "text", section: "Stratégie 4 : Capital-retournement", defaultValue: "Capital-retournement" },
+      { key: "strat.4.subname", label: "Sous-titre (italique, laisser vide si aucun)", kind: "text", section: "Stratégie 4 : Capital-retournement", defaultValue: "" },
+      { key: "strat.4.cible", label: "Cible", kind: "text", section: "Stratégie 4 : Capital-retournement", defaultValue: "Entreprises en difficulté à redresser" },
+      { key: "strat.4.body", label: "Description", kind: "richtext", section: "Stratégie 4 : Capital-retournement", defaultValue: "<p>Le capital-retournement vise les entreprises en difficulté, en injectant des fonds et en apportant une expertise pour les sauver. Très risqué, ce type d'investissement peut être rentable si l'entreprise retrouve la croissance.</p>" },
+      { key: "strat.4.exemple", label: "Exemple", kind: "text", section: "Stratégie 4 : Capital-retournement", multiline: true, defaultValue: "Sauver une société en crise grâce à un plan de relance." },
+      { key: "strat.4.avantages", label: "Avantages (une ligne = une puce)", kind: "text", section: "Stratégie 4 : Capital-retournement", multiline: true, defaultValue: "Valorisations d'entrée attractives\nPotentiel de plus-value important\nImpact social positif (sauvetage d'emplois)\nDélais de retournement parfois courts" },
+      { key: "strat.4.inconvenients", label: "Inconvénients (une ligne = une puce)", kind: "text", section: "Stratégie 4 : Capital-retournement", multiline: true, defaultValue: "Risque d'échec très élevé\nComplexité opérationnelle majeure\nNécessite une expertise spécialisée\nImage négative en cas d'échec" },
+      // Véhicules
+      { key: "vehicules.eyebrow", label: "Sur-titre", kind: "text", section: "Véhicules d'investissement", defaultValue: "Véhicules" },
+      { key: "vehicules.title", label: "Titre", kind: "text", section: "Véhicules d'investissement", help: "Mot entre {accolades} = orange.", defaultValue: "Les {véhicules} d'investissement" },
+      { key: "veh.1.sigle", label: "Véhicule 1 — sigle", kind: "text", section: "Véhicules d'investissement", defaultValue: "FCPR" },
+      { key: "veh.1.name", label: "Véhicule 1 — nom", kind: "text", section: "Véhicules d'investissement", defaultValue: "Fonds Commun de Placement à Risque" },
+      { key: "veh.1.body", label: "Véhicule 1 — description", kind: "richtext", section: "Véhicules d'investissement", defaultValue: "<p>Le FCPR est un fonds d'investissement collectif qui finance principalement des entreprises non cotées en Bourse. Il est destiné aux investisseurs souhaitant diversifier leur portefeuille en prenant part au développement de sociétés de tous secteurs, en croissance ou en phase de transmission. Ces fonds bénéficient d'un cadre fiscal avantageux sous certaines conditions, notamment en cas de détention de plus de 5 ans.</p>" },
+      { key: "veh.2.sigle", label: "Véhicule 2 — sigle", kind: "text", section: "Véhicules d'investissement", defaultValue: "FCPI" },
+      { key: "veh.2.name", label: "Véhicule 2 — nom", kind: "text", section: "Véhicules d'investissement", defaultValue: "Fonds Commun de Placement dans l'Innovation" },
+      { key: "veh.2.body", label: "Véhicule 2 — description", kind: "richtext", section: "Véhicules d'investissement", defaultValue: "<p>Le FCPI est un type spécifique de FCPR, orienté vers les entreprises innovantes. Il doit investir au moins 70 % de ses actifs dans des PME non cotées jugées innovantes (fortes dépenses en R&amp;D, brevets, nouvelles technologies…). Il permet aux investisseurs de soutenir l'innovation tout en bénéficiant d'avantages fiscaux, en contrepartie d'un risque élevé et d'un blocage des fonds pendant 8 à 10 ans.</p>" },
+      { key: "veh.3.sigle", label: "Véhicule 3 — sigle", kind: "text", section: "Véhicules d'investissement", defaultValue: "FPCI" },
+      { key: "veh.3.name", label: "Véhicule 3 — nom", kind: "text", section: "Véhicules d'investissement", defaultValue: "Fonds Professionnels de capital investissement (FPS / FIPS)" },
+      { key: "veh.3.body", label: "Véhicule 3 — description", kind: "richtext", section: "Véhicules d'investissement", defaultValue: "<p>Un FPCI permet d'investir dans des entreprises non cotées. Ce type de fonds est réservé aux investisseurs avertis. Défini par <a href=\"https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006072026/LEGISCTA000027776062/\" target=\"_blank\" rel=\"noopener noreferrer\">les articles R214-34 à D214-80-10 du Code monétaire et financier</a>, ce véhicule collectif nécessite un ticket minimum de 100 000 € et cible au moins 50 % d'actifs non cotés. Les sociétés de gestion agréées par l'AMF pilotent ces fonds.</p>" },
+      // FAQ
+      { key: "faq.eyebrow", label: "Sur-titre", kind: "text", section: "FAQ", defaultValue: "FAQ" },
+      { key: "faq.title", label: "Titre", kind: "text", section: "FAQ", help: "Mot entre {accolades} = orange.", defaultValue: "Questions {fréquentes}" },
+      { key: "faq.1.q", label: "Question 1", kind: "text", section: "FAQ", defaultValue: "Quelle est la différence entre un FCPR et un FCPI ?" },
+      { key: "faq.1.a", label: "Réponse 1", kind: "richtext", section: "FAQ", defaultValue: "<p>Le FCPR investit dans des entreprises non cotées à différents stades (croissance, transmission, retournement). Le FCPI est plus spécialisé : il doit investir au moins 70 % dans des PME innovantes non cotées. Le FCPI offre des avantages fiscaux renforcés mais présente un risque plus élevé.</p>" },
+      { key: "faq.2.q", label: "Question 2", kind: "text", section: "FAQ", defaultValue: "Combien de temps mon argent reste-t-il bloqué ?" },
+      { key: "faq.2.a", label: "Réponse 2", kind: "richtext", section: "FAQ", defaultValue: "<p>La durée varie selon la stratégie : 7 à 10 ans pour le Venture Capital, 5 à 7 ans pour le Growth Capital, 4 à 6 ans pour le Buyout. Le Capital-retournement peut être plus court. Dans tous les cas, c'est un placement de long terme qui demande de la patience.</p>" },
+      { key: "faq.3.q", label: "Question 3", kind: "text", section: "FAQ", defaultValue: "Quel est le montant minimum pour investir ?" },
+      { key: "faq.3.a", label: "Réponse 3", kind: "richtext", section: "FAQ", defaultValue: "<p>Les FCPI et FCPR grand public sont accessibles dès 5 000 € à 10 000 €. Les fonds de Buyout nécessitent des montants beaucoup plus élevés, réservés aux investisseurs institutionnels ou fortunés. Consultez un conseiller pour trouver la solution adaptée à votre <a class=\"unc-link\" href=\"/evaluer-son-profil\">profil</a>.</p>" },
+      { key: "faq.4.q", label: "Question 4", kind: "text", section: "FAQ", defaultValue: "Quels sont les risques principaux ?" },
+      { key: "faq.4.a", label: "Réponse 4", kind: "richtext", section: "FAQ", defaultValue: "<p>Trois risques majeurs : la perte en capital (faillite possible, surtout en Venture), l'illiquidité (blocage des fonds pendant plusieurs années), et la performance incertaine. Pour limiter ces risques, <a class=\"unc-link\" href=\"/fonds-multi-actifs\">diversifiez</a> et ne consacrez pas plus de 10 à 15 % de votre patrimoine au capital-investissement.</p>" },
     ],
   },
 ];
