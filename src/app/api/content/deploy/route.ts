@@ -50,7 +50,22 @@ async function countPending(
     buildAuthorsQuery(),
   ]);
 
-  return (d.count ?? 0) + (c.count ?? 0) + (a.count ?? 0);
+  // Zones de contenu des pages statiques modifiées depuis le dernier déploiement
+  // (module « Contenu des pages »). Résilient : si la table n'existe pas encore,
+  // on compte 0 sans faire échouer le compteur global.
+  let zonesCount = 0;
+  try {
+    let zq = supabase
+      .from("site_zones")
+      .select("page", { count: "exact", head: true });
+    if (lastDeployAt) zq = zq.gt("updated_at", lastDeployAt);
+    const z = await zq;
+    zonesCount = z.count ?? 0;
+  } catch {
+    zonesCount = 0;
+  }
+
+  return (d.count ?? 0) + (c.count ?? 0) + (a.count ?? 0) + zonesCount;
 }
 
 // GET : renvoie { last_deploy_at, pending_count }

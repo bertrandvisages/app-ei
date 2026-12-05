@@ -11,6 +11,7 @@ const navigation = [
   { name: "Dossiers", href: "/dashboard/dossiers", icon: FolderIcon },
   { name: "Opinions", href: "/dashboard/contributions", icon: FileTextIcon },
   { name: "Auteurs", href: "/dashboard/auteurs", icon: PenIcon },
+  { name: "Pages", href: "/dashboard/pages", icon: PagesIcon },
   { name: "Messages", href: "/dashboard/messages", icon: MailIcon },
   { name: "Demandes", href: "/dashboard/demandes", icon: InboxIcon },
   { name: "Tickets", href: "/dashboard/tickets", icon: TicketIcon },
@@ -157,6 +158,14 @@ function CheckCircleIcon({ className }: { className?: string }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+  );
+}
+
+function PagesIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 17.25v1.007a3 3 0 0 1-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0 1 15 18.257V17.25m6-12V15a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15V5.25m18 0A2.25 2.25 0 0 0 18.75 3H5.25A2.25 2.25 0 0 0 3 5.25m18 0V12a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 12V5.25" />
     </svg>
   );
 }
