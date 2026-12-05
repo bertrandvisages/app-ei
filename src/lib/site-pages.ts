@@ -33,6 +33,10 @@ import { page as vosDroits } from "./site-pages-extra/vos-droits";
 import { page as questionsASePoser } from "./site-pages-extra/questions-a-se-poser";
 import { page as erreursAEviter } from "./site-pages-extra/erreurs-a-eviter";
 import { page as commentInvestir } from "./site-pages-extra/comment-investir-concretement";
+import { page as glossaire } from "./site-pages-extra/glossaire";
+import { page as liensUtiles } from "./site-pages-extra/liens-utiles";
+import { page as formation } from "./site-pages-extra/formation";
+import { page as devenirContributeur } from "./site-pages-extra/devenir-contributeur";
 
 export type ZoneKind = "text" | "richtext" | "image";
 
@@ -415,6 +419,10 @@ export const SITE_PAGES: SitePageDef[] = [
   questionsASePoser,
   erreursAEviter,
   commentInvestir,
+  glossaire,
+  liensUtiles,
+  formation,
+  devenirContributeur,
 ];
 
 export function getSitePage(key: string): SitePageDef | undefined {
