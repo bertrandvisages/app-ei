@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/10/Equilibre-des-taxes-et-donnees-holographiques-1024x683.webp", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/10/Equilibre-des-taxes-et-donnees-holographiques-1024x683.webp", defaultAlt: "Balance en laiton comparant des taux d'imposition avec des piles de pièces" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Les fondamentaux" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Fiscalité de {base}" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", multiline: true, defaultValue: "Avant d'investir dans le non&nbsp;coté, comprendre les deux piliers de la fiscalité française sur les revenus de capitaux mobiliers." },

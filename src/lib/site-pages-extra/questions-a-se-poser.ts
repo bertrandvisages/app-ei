@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/questions-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/questions-hero.avif", defaultAlt: "Balance en cuivre aux plateaux lumineux sur fond sombre" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Checklist investisseur" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Questions à {se poser}" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", multiline: true, defaultValue: "Avant chaque investissement dans le non&nbsp;coté, interrogez-vous sur votre situation personnelle et sur les caractéristiques de l'opportunité d'investissement." },

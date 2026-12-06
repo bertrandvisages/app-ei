@@ -12,7 +12,7 @@ export const page: SitePageDef = {
   },
   zones: [
     // Héro
-    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/10/Installation-futuriste-de-calcul-financier-1024x683.webp", defaultAlt: "" },
+    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/10/Installation-futuriste-de-calcul-financier-1024x683.webp", defaultAlt: "Calculatrice holographique et symboles de pourcentage illustrant un calcul de réduction fiscale" },
     { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Cas pratiques" },
     { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Exemples {chiffrés}" },
     { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Pour mieux comprendre l'impact de la fiscalité, voici quelques cas pratiques chiffrés." },

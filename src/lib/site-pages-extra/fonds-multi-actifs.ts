@@ -12,7 +12,7 @@ export const page: SitePageDef = {
   },
   zones: [
     // Héro
-    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/orchestre-1024x541.avif", defaultAlt: "" },
+    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/orchestre-1024x541.avif", defaultAlt: "Chef d'orchestre dirigeant un ensemble devant un écran de répartition d'actifs" },
     { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Diversification clé en main" },
     { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Fonds {multi-actifs}" },
     { key: "hero.title.alt", label: "Titre — seconde ligne (grise)", kind: "text", section: "Héro", defaultValue: "/ Fonds de fonds" },

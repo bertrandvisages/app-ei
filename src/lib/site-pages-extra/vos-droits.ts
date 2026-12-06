@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/vos-droits-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/vos-droits-hero.avif", defaultAlt: "Marteau de juge en cuivre et son socle sur fond sombre" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Investisseur" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Vos {droits}" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Connaître vos droits est essentiel pour investir en toute sérénité et savoir comment agir en cas de difficulté." },

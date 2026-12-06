@@ -12,7 +12,7 @@ export const page: SitePageDef = {
   },
   zones: [
     // Héro
-    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/10/Choix-dinvestissement-dans-un-couloir-moderne-1024x683.webp", defaultAlt: "" },
+    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/10/Choix-dinvestissement-dans-un-couloir-moderne-1024x683.webp", defaultAlt: "Homme de dos face à quatre portes représentant des supports fiscaux" },
     { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Enveloppes fiscales" },
     { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Fiscalité par {support}" },
     { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Le choix du support d'investissement a un impact majeur sur la fiscalité applicable à vos investissements non&nbsp;cotés." },

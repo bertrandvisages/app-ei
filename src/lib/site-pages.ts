@@ -163,7 +163,7 @@ export const SITE_PAGES: SitePageDef[] = [
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/comprendre-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/comprendre-hero.avif", defaultAlt: "Quatre personnes souriantes dans un salon moderne aux lumières chaudes" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = affiché en orange.", defaultValue: "Pourquoi une {université du non coté} ?" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Un essor du non coté auprès des particuliers : comprendre, apprendre et décider en toute conscience." },
       // Introduction
@@ -181,10 +181,10 @@ export const SITE_PAGES: SitePageDef[] = [
       { key: "audience.eyebrow", label: "Sur-titre", kind: "text", section: "Cibles", defaultValue: "Cibles" },
       { key: "audience.title", label: "Titre", kind: "text", section: "Cibles", help: "Mot entre {accolades} = orange.", defaultValue: "À qui s'adresse {l'Université du non coté} ?" },
       { key: "audience.1.title", label: "Cible 1 — titre", kind: "text", section: "Cibles", defaultValue: "Particuliers" },
-      { key: "audience.1.image", label: "Cible 1 — image", kind: "image", section: "Cibles", defaultValue: "/images/ai/a-qui-particuliers.avif", defaultAlt: "" },
+      { key: "audience.1.image", label: "Cible 1 — image", kind: "image", section: "Cibles", defaultValue: "/images/ai/a-qui-particuliers.avif", defaultAlt: "Couple d'âge mûr consultant une tablette sur un canapé" },
       { key: "audience.1.body", label: "Cible 1 — texte", kind: "richtext", section: "Cibles", defaultValue: "<p>Pour celles et ceux qui souhaitent <strong>découvrir</strong> ces solutions d'investissement et en <strong>comprendre les mécanismes</strong>, les <strong>opportunités</strong> mais aussi les <strong>risques</strong>.<br><strong>Objectif :</strong> donner les clés pour <strong>décider en toute conscience</strong>, sans jargon ni complexité inutile.</p>" },
       { key: "audience.2.title", label: "Cible 2 — titre", kind: "text", section: "Cibles", defaultValue: "Professionnels" },
-      { key: "audience.2.image", label: "Cible 2 — image", kind: "image", section: "Cibles", defaultValue: "/images/ai/a-qui-professionnels.avif", defaultAlt: "" },
+      { key: "audience.2.image", label: "Cible 2 — image", kind: "image", section: "Cibles", defaultValue: "/images/ai/a-qui-professionnels.avif", defaultAlt: "Conseillère et client analysant un document financier dans un bureau" },
       { key: "audience.2.body", label: "Cible 2 — texte", kind: "richtext", section: "Cibles", defaultValue: "<p>Conseillers en gestion de patrimoine, banquiers privés, family offices, courtiers, etc.<br>Ils y trouvent un <strong>outil de formation et de perfectionnement</strong> pour <strong>approfondir</strong> leurs connaissances et <strong>rester à jour</strong> dans un secteur en constante évolution, afin de <strong>mieux accompagner leurs clients</strong>.</p>" },
       // Univers mal connu
       { key: "univers.eyebrow", label: "Sur-titre", kind: "text", section: "Univers mal connu", defaultValue: "Enjeu" },
@@ -334,7 +334,7 @@ export const SITE_PAGES: SitePageDef[] = [
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/pme-1.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/pme-1.avif", defaultAlt: "Open space d'une PME avec une équipe au travail et une courbe de croissance" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Private Equity" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Capital-{investissement}" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Financer la croissance ou la transformation d'entreprises non cotées." },

@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/devenir-contributeur-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/devenir-contributeur-hero.avif", defaultAlt: "Homme à lunettes écrivant dans un carnet entouré de documents imprimés" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Contributeurs" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Devenir {contributeur}" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", multiline: true, defaultValue: "Vous êtes un expert du non&nbsp;coté&nbsp;? Proposez un dossier ou une opinion à L'Université. Notre comité de rédaction étudie chaque contribution avec attention." },
