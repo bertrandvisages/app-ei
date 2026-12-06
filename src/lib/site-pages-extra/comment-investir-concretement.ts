@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/comment-investir-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/comment-investir-hero.avif", defaultAlt: "Clé ancienne en cuivre sur fond sombre avec des graphiques financiers estompés" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Mode d'emploi" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Comment investir {concrètement}" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Les étapes clés pour passer de l'intention à l'action." },

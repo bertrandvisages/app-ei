@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/evaluer-son-profil-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/evaluer-son-profil-hero.avif", defaultAlt: "Boussole en cuivre sur fond sombre avec une carte du monde estompée" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Auto-évaluation" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Évaluer son {profil} d'investisseur" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Connaître son profil pour investir en cohérence avec sa situation." },

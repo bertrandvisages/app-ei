@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/boussole-1-1024x687.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/boussole-1-1024x687.avif", defaultAlt: "Plantes en croissance dans des cadres de dispositifs fiscaux avec boussole et arrosoir" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Dispositifs incitatifs" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Avantages fiscaux {spécifiques}" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Le non&nbsp;coté bénéficie de plusieurs dispositifs incitatifs visant à orienter l'épargne vers le financement des entreprises." },

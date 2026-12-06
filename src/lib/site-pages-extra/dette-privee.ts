@@ -12,7 +12,7 @@ export const page: SitePageDef = {
   },
   zones: [
     // Héro
-    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/detteV2-copie-1024x765.webp", defaultAlt: "" },
+    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/11/detteV2-copie-1024x765.webp", defaultAlt: "Vue aérienne de deux hommes se serrant la main autour de maquettes de dette privée" },
     { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Direct Lending" },
     { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Dette {privée}" },
     { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Prêter directement à des entreprises ou projets, en dehors du circuit bancaire traditionnel." },

@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/formation-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/formation-hero.avif", defaultAlt: "Femme écrivant dans un carnet devant un ordinateur affichant des graphiques boursiers" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Formations vidéo" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Nos formations {vidéo}" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", multiline: true, defaultValue: "Maîtrisez les fondamentaux du non&nbsp;coté à votre rythme&nbsp;: des modules courts de 2 à 3&nbsp;minutes et nos master class d'une heure en replay." },

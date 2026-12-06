@@ -16,7 +16,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/glossaire-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/glossaire-hero.avif", defaultAlt: "Lettres en relief cuivré reliées par des lignes sur fond sombre" },
       { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Ressources" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "{Glossaire}" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Tous les termes clés du non&nbsp;coté expliqués simplement." },

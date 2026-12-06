@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/pourquoi-investir-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/pourquoi-investir-hero.avif", defaultAlt: "Trois personnes analysant des graphiques financiers autour d'une table" },
       { key: "hero.badge", label: "Badge", kind: "text", section: "Héro", defaultValue: "4&nbsp;raisons d'investir" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Pourquoi investir dans&nbsp;le&nbsp;{non&nbsp;coté}&nbsp;?" },
       // Raison 1 : Diversifier

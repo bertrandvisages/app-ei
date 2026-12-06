@@ -13,7 +13,7 @@ export const page: SitePageDef =
     },
     zones: [
       // Héro
-      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/a-qui-sadresse-hero.avif", defaultAlt: "" },
+      { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/a-qui-sadresse-hero.avif", defaultAlt: "Quatre personnes de dos conversant dans un hall moderne tamisé" },
       { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "À qui s'adresse le&nbsp;{non&nbsp;coté}&nbsp;?" },
       { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", multiline: true, defaultValue: "Le marché du non&nbsp;coté s'est longtemps réservé aux investisseurs institutionnels et aux grandes fortunes. Aujourd'hui, il s'ouvre progressivement à un public plus large." },
       // Public 1 : Aux particuliers

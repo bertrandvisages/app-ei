@@ -12,7 +12,7 @@ export const page: SitePageDef = {
   },
   zones: [
     // Héro
-    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/10/Galerie-de-Collection-de-Luxe-1-1024x546.webp", defaultAlt: "" },
+    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/wp/2025/10/Galerie-de-Collection-de-Luxe-1-1024x546.webp", defaultAlt: "Montres et objets de luxe de collection exposés avec un certificat d'authenticité" },
     { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Marché secondaire" },
     { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Le {secondaire}" },
     { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "L'achat et la vente de parts de fonds d'investissement déjà existants." },

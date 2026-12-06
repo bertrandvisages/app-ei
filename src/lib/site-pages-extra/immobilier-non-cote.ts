@@ -12,7 +12,7 @@ export const page: SitePageDef = {
   },
   zones: [
     // Héro
-    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/home-concept-3-paris-skyline.avif", defaultAlt: "" },
+    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/home-concept-3-paris-skyline.avif", defaultAlt: "Toits de Paris au coucher du soleil avec la skyline de La Défense" },
     { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Immobilier" },
     { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Immobilier {non&nbsp;coté}" },
     { key: "hero.subtitle", label: "Sous-titre", kind: "text", section: "Héro", defaultValue: "Classes d'actifs, stratégies d'investissement et véhicules." },

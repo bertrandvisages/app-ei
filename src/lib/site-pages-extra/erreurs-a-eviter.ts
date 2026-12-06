@@ -12,7 +12,7 @@ export const page: SitePageDef = {
   },
   zones: [
     // Héro
-    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/erreurs-hero.avif", defaultAlt: "" },
+    { key: "hero.image", label: "Image de bannière", kind: "image", section: "Héro", defaultValue: "/images/ai/erreurs-hero.avif", defaultAlt: "Panneau d'avertissement triangulaire en cuivre avec une courbe boursière en baisse" },
     { key: "hero.eyebrow", label: "Sur-titre", kind: "text", section: "Héro", defaultValue: "Pièges à éviter" },
     { key: "hero.title", label: "Titre", kind: "text", section: "Héro", help: "Mot entre {accolades} = orange.", defaultValue: "Erreurs à {éviter}" },
     { key: "hero.subtitle", label: "Sous-titre", kind: "richtext", section: "Héro", defaultValue: "<p><strong>Investissez sereinement en connaissant les pièges à éviter.</strong></p>" },
