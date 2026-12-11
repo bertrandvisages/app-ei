@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GoogleApiError, getSeoConfig, gscQuery, periodRanges, type GscRow } from "@/lib/seo/google";
+import { GoogleApiError, gscQuery, loadSeoSetup, periodRanges, type GscRow } from "@/lib/seo/google";
 import { requireAdmin } from "@/lib/seo/keywords";
 import { gscFilterFor, type MatchType } from "@/lib/seo/match";
 
@@ -29,9 +29,9 @@ export async function GET(request: Request) {
     const denied = await requireAdmin();
     if (denied) return denied;
 
-    const config = getSeoConfig();
-    if (!config.configured) {
-      return NextResponse.json({ configured: false, missing: config.missing });
+    const { gsc, problems } = await loadSeoSetup();
+    if (!gsc) {
+      return NextResponse.json({ configured: false, problem: problems.gsc });
     }
 
     const url = new URL(request.url);
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
 
     const keywordParam = url.searchParams.get("keyword");
     if (keywordParam) {
-      const pages = await gscQuery({
+      const pages = await gscQuery(gsc, {
         ...range,
         dimensions: ["page"],
         filters: [{ dimension: "query", ...gscFilterFor(keywordParam, cleanMatch(url.searchParams.get("match"))) }],
@@ -60,15 +60,16 @@ export async function GET(request: Request) {
     }
 
     const [current, previous, daily, queries, pages] = await Promise.all([
-      gscQuery({ ...range }),
-      gscQuery({ startDate: period.prevStart, endDate: period.prevEnd }),
-      gscQuery({ ...range, dimensions: ["date"], rowLimit: 500 }),
-      gscQuery({ ...range, dimensions: ["query"], rowLimit: 100 }),
-      gscQuery({ ...range, dimensions: ["page"], rowLimit: 50 }),
+      gscQuery(gsc, { ...range }),
+      gscQuery(gsc, { startDate: period.prevStart, endDate: period.prevEnd }),
+      gscQuery(gsc, { ...range, dimensions: ["date"], rowLimit: 500 }),
+      gscQuery(gsc, { ...range, dimensions: ["query"], rowLimit: 100 }),
+      gscQuery(gsc, { ...range, dimensions: ["page"], rowLimit: 50 }),
     ]);
 
     return NextResponse.json({
       configured: true,
+      siteUrl: gsc.siteUrl,
       period,
       current: totals(current),
       previous: totals(previous),

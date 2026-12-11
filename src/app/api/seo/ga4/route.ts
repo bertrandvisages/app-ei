@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GoogleApiError, ga4RunReport, getSeoConfig, periodRanges, type Ga4Report } from "@/lib/seo/google";
+import { GoogleApiError, ga4RunReport, loadSeoSetup, periodRanges, type Ga4Report } from "@/lib/seo/google";
 import { requireAdmin } from "@/lib/seo/keywords";
 
 // Statistiques GA4, lues en direct via la Data API (rien n'est stocké).
@@ -44,9 +44,9 @@ export async function GET(request: Request) {
     const denied = await requireAdmin();
     if (denied) return denied;
 
-    const config = getSeoConfig();
-    if (!config.configured) {
-      return NextResponse.json({ configured: false, missing: config.missing });
+    const { ga4, problems } = await loadSeoSetup();
+    if (!ga4) {
+      return NextResponse.json({ configured: false, problem: problems.ga4 });
     }
 
     const period = periodRanges(new URL(request.url).searchParams.get("days"));
@@ -54,26 +54,26 @@ export async function GET(request: Request) {
     const metrics = (names: readonly string[]) => names.map((name) => ({ name }));
 
     const [cur, prev, daily, pages, channels] = await Promise.all([
-      ga4RunReport({ dateRanges: current, metrics: metrics(TOTAL_METRICS) }),
-      ga4RunReport({
+      ga4RunReport(ga4, { dateRanges: current, metrics: metrics(TOTAL_METRICS) }),
+      ga4RunReport(ga4, {
         dateRanges: [{ startDate: period.prevStart, endDate: period.prevEnd }],
         metrics: metrics(TOTAL_METRICS),
       }),
-      ga4RunReport({
+      ga4RunReport(ga4, {
         dateRanges: current,
         dimensions: [{ name: "date" }],
         metrics: metrics(["activeUsers", "sessions", "screenPageViews"]),
         orderBys: [{ dimension: { dimensionName: "date" } }],
         limit: 500,
       }),
-      ga4RunReport({
+      ga4RunReport(ga4, {
         dateRanges: current,
         dimensions: [{ name: "pagePath" }],
         metrics: metrics(["screenPageViews", "activeUsers"]),
         orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }],
         limit: 25,
       }),
-      ga4RunReport({
+      ga4RunReport(ga4, {
         dateRanges: current,
         dimensions: [{ name: "sessionDefaultChannelGroup" }],
         metrics: metrics(["sessions"]),
@@ -84,6 +84,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       configured: true,
+      propertyName: ga4.propertyName,
       period,
       current: readTotals(cur),
       previous: readTotals(prev),

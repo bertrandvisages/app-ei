@@ -1,4 +1,5 @@
--- Module « SEO » du dashboard : mots-clés suivis + historique de positions.
+-- Module « SEO » du dashboard : mots-clés suivis + historique de positions,
+-- connexion Google (OAuth).
 --
 -- Les statistiques globales Search Console et GA4 sont lues EN DIRECT par les
 -- API Google (rien n'est stocké). Seul l'historique des mots-clés suivis est
@@ -82,3 +83,46 @@ alter table public.seo_keywords
   add constraint seo_keywords_match_type_check
   check (match_type in ('exact', 'contains', 'variants'));
 alter table public.seo_keywords alter column match_type set default 'variants';
+
+-- ---------------------------------------------------------------------------
+-- v3 : connexion Google par OAuth, gérée depuis le dashboard (onglet
+-- « Connexion »). Plusieurs comptes Google peuvent être connectés ; les
+-- réglages désignent quel compte sert Search Console et lequel sert GA4
+-- (ex. Search Console sur le compte de l'agence, GA4 sur celui du client).
+-- Rejouable.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.seo_google_accounts (
+  id             uuid primary key default gen_random_uuid(),
+  google_email   text not null unique,
+  -- Jeton de rafraîchissement OAuth. Inutilisable sans le client secret
+  -- (variable Coolify GOOGLE_OAUTH_CLIENT_SECRET), et table sans policy RLS :
+  -- seul le service_role la lit.
+  refresh_token  text not null,
+  scope          text,
+  connected_at   timestamptz not null default now(),
+  connected_by   uuid references auth.users(id) on delete set null
+);
+
+create table if not exists public.seo_settings (
+  -- Une seule ligne (id = 1).
+  id                 smallint primary key default 1 check (id = 1),
+  gsc_account_id     uuid references public.seo_google_accounts(id) on delete set null,
+  -- Propriété Search Console : « sc-domain:lenoncote.fr » ou « https://… / ».
+  gsc_site_url       text,
+  ga4_account_id     uuid references public.seo_google_accounts(id) on delete set null,
+  -- ID numérique de la propriété GA4 (pas le « G-… »).
+  ga4_property_id    text,
+  ga4_property_name  text,
+  updated_at         timestamptz not null default now()
+);
+
+insert into public.seo_settings (id) values (1) on conflict (id) do nothing;
+
+comment on table public.seo_google_accounts is
+  'Comptes Google connectés au module SEO (OAuth, lecture seule Search Console + GA4).';
+comment on table public.seo_settings is
+  'Réglages du module SEO : propriété Search Console et propriété GA4 utilisées, et par quel compte Google.';
+
+alter table public.seo_google_accounts enable row level security;
+alter table public.seo_settings enable row level security;

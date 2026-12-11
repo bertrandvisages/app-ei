@@ -14,7 +14,8 @@ type Row = { clicks: number; impressions: number; ctr: number; position: number 
 
 type GscResponse = {
   configured: boolean;
-  missing?: string[];
+  problem?: string | null;
+  siteUrl?: string;
   current: Totals;
   previous: Totals;
   daily: { date: string; clicks: number; impressions: number; position: number }[];
@@ -22,7 +23,7 @@ type GscResponse = {
   pages: (Row & { page: string })[];
 };
 
-export function GscPanel({ days }: { days: number }) {
+export function GscPanel({ days, onSetup }: { days: number; onSetup: () => void }) {
   const { data, error, loading } = useSeoFetch<GscResponse>(`/api/seo/gsc?days=${days}`);
   const tracked = useSeoFetch<{ keywords: { keyword: string; match_type: string }[] }>("/api/seo/keywords?names=1");
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -53,12 +54,13 @@ export function GscPanel({ days }: { days: number }) {
 
   if (error) return <p className="text-sm text-red-700">{error}</p>;
   if (loading || !data) return <p className="py-12 text-center text-sm text-muted-foreground">Chargement de Search Console…</p>;
-  if (!data.configured) return <SetupNotice missing={data.missing ?? []} />;
+  if (!data.configured) return <SetupNotice problem={data.problem ?? null} onSetup={onSetup} />;
 
   const { current: c, previous: p } = data;
 
   return (
     <div className="space-y-6">
+      <p className="text-xs text-muted-foreground">Propriété{"\u00a0"}: {data.siteUrl}</p>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Clics" value={fmtInt(c.clicks)} delta={<Delta value={relDelta(c.clicks, p.clicks)} kind="percent" />} />
         <StatTile

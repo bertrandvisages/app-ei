@@ -21,7 +21,7 @@ type KwItem = SeoKeyword & {
 };
 
 type ListResponse = {
-  config: { configured: boolean; missing: string[]; serviceAccountEmail: string | null };
+  config: { configured: boolean; problem: string | null };
   keywords: KwItem[];
 };
 
@@ -45,7 +45,7 @@ async function send(method: string, url: string, body?: unknown) {
   return data;
 }
 
-export function KeywordsPanel({ days }: { days: number }) {
+export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => void }) {
   const { data, error, loading, reload } = useSeoFetch<ListResponse>(`/api/seo/keywords?days=${days}`);
   const [keyword, setKeyword] = useState("");
   const [match, setMatch] = useState<MatchType>("variants");
@@ -175,7 +175,7 @@ export function KeywordsPanel({ days }: { days: number }) {
 
       {error && <p className="text-sm text-red-700">{error}</p>}
       {data && !data.config.configured && (
-        <SetupNotice missing={data.config.missing} serviceAccountEmail={data.config.serviceAccountEmail} />
+        <SetupNotice problem={data.config.problem} onSetup={onSetup} />
       )}
 
       <div className="flex flex-wrap items-center gap-2">

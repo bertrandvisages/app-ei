@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getSeoConfig } from "@/lib/seo/google";
+import { loadSeoSetup } from "@/lib/seo/google";
 import {
   backfillRange,
   EDITORIAL_FIELDS,
@@ -97,9 +97,10 @@ export async function POST(request: Request) {
     const created = saved.filter((k) => !known.has(k.keyword));
     let synced = 0;
     let failed: { keyword: string; error?: string }[] = [];
-    if (getSeoConfig().configured && created.length > 0) {
+    const { gsc } = await loadSeoSetup(admin);
+    if (gsc && created.length > 0) {
       const { start, end } = backfillRange();
-      const results = await syncMany(admin, created, start, end);
+      const results = await syncMany(admin, gsc, created, start, end);
       failed = results.filter((r) => r.error);
       synced = results.length - failed.length;
     }
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
       skipped: incoming.length - records.length,
       synced,
       failed,
-      googleConfigured: getSeoConfig().configured,
+      googleConfigured: gsc !== null,
     });
   } catch (err) {
     console.error("[seo/keywords/import] Erreur:", err);

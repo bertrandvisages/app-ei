@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getSeoConfig, periodRanges, addDays, isoDate } from "@/lib/seo/google";
+import { loadSeoSetup, periodRanges, addDays, isoDate } from "@/lib/seo/google";
 import {
   aggregate,
   backfillRange,
@@ -79,7 +79,6 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const admin = createAdminClient();
-    const config = getSeoConfig();
 
     // ---- Historique d'un mot-clé
     const historyId = url.searchParams.get("history");
@@ -129,12 +128,9 @@ export async function GET(request: Request) {
       };
     });
 
+    const setup = await loadSeoSetup(admin);
     return NextResponse.json({
-      config: {
-        configured: config.configured,
-        missing: config.missing,
-        serviceAccountEmail: config.serviceAccountEmail,
-      },
+      config: { configured: setup.gsc !== null, problem: setup.problems.gsc },
       period,
       keywords: list,
     });
@@ -189,10 +185,11 @@ export async function POST(request: Request) {
     // configuré ou refuse, le mot-clé reste créé : la prochaine synchro le
     // rattrapera (mot-clé jamais synchronisé → 16 mois).
     let syncError: string | null = null;
-    if (getSeoConfig().configured) {
+    const { gsc } = await loadSeoSetup(admin);
+    if (gsc) {
       try {
         const { start, end } = backfillRange();
-        await syncKeyword(admin, created as unknown as SeoKeyword, start, end);
+        await syncKeyword(admin, gsc, created as unknown as SeoKeyword, start, end);
       } catch (err) {
         syncError = err instanceof Error ? err.message : String(err);
       }
@@ -261,10 +258,11 @@ export async function PUT(request: Request) {
     if (kw.keyword !== before.keyword || kw.match_type !== before.match_type) {
       await admin.from("seo_keyword_daily").delete().eq("keyword_id", id);
       await admin.from("seo_keywords").update({ last_synced_at: null }).eq("id", id);
-      if (getSeoConfig().configured) {
+      const { gsc } = await loadSeoSetup(admin);
+      if (gsc) {
         try {
           const { start, end } = backfillRange();
-          await syncKeyword(admin, kw, start, end);
+          await syncKeyword(admin, gsc, kw, start, end);
         } catch (err) {
           syncError = err instanceof Error ? err.message : String(err);
         }
