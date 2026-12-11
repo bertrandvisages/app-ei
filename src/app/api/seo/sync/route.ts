@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getSeoConfig } from "@/lib/seo/google";
+import { loadSeoSetup } from "@/lib/seo/google";
 import { requireAdmin, syncAll } from "@/lib/seo/keywords";
 
 // Bouton « Mettre à jour » du module SEO : même synchro que le cron, à la
@@ -13,16 +13,14 @@ export async function POST(request: Request) {
     const denied = await requireAdmin();
     if (denied) return denied;
 
-    const config = getSeoConfig();
-    if (!config.configured) {
-      return NextResponse.json(
-        { error: `Google non configuré : ${config.missing.join(", ")}` },
-        { status: 400 }
-      );
+    const admin = createAdminClient();
+    const setup = await loadSeoSetup(admin);
+    if (!setup.gsc) {
+      return NextResponse.json({ error: setup.problems.gsc ?? "Search Console non configurée" }, { status: 400 });
     }
 
     const body = (await request.json().catch(() => ({}))) as { full?: boolean };
-    const result = await syncAll(createAdminClient(), body.full === true);
+    const result = await syncAll(admin, setup.gsc, body.full === true);
     return NextResponse.json({ ok: result.failed.length === 0, ...result });
   } catch (err) {
     console.error("[seo/sync] Erreur:", err);

@@ -15,7 +15,8 @@ type Totals = {
 
 type Ga4Response = {
   configured: boolean;
-  missing?: string[];
+  problem?: string | null;
+  propertyName?: string | null;
   current: Totals;
   previous: Totals;
   daily: { date: string; activeUsers: number; sessions: number; screenPageViews: number }[];
@@ -38,12 +39,12 @@ const CHANNELS: Record<string, string> = {
   Unassigned: "Non attribué",
 };
 
-export function Ga4Panel({ days }: { days: number }) {
+export function Ga4Panel({ days, onSetup }: { days: number; onSetup: () => void }) {
   const { data, error, loading } = useSeoFetch<Ga4Response>(`/api/seo/ga4?days=${days}`);
 
   if (error) return <p className="text-sm text-red-700">{error}</p>;
   if (loading || !data) return <p className="py-12 text-center text-sm text-muted-foreground">Chargement de Google Analytics…</p>;
-  if (!data.configured) return <SetupNotice missing={data.missing ?? []} />;
+  if (!data.configured) return <SetupNotice problem={data.problem ?? null} onSetup={onSetup} />;
 
   const { current: c, previous: p } = data;
 
@@ -74,7 +75,7 @@ export function Ga4Panel({ days }: { days: number }) {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        GA4 ne compte que les visiteurs qui ont accepté les cookies de mesure.
+        Propriété{"\u00a0"}: {data.propertyName ?? "GA4"}. GA4 ne compte que les visiteurs qui ont accepté les cookies de mesure.
       </p>
 
       <div className="grid gap-6 rounded-xl bg-card p-4 ring-1 ring-foreground/10 lg:grid-cols-2">

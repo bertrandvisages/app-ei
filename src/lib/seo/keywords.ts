@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { addDays, gscQuery, isoDate } from "@/lib/seo/google";
+import { addDays, gscQuery, isoDate, type GscTarget } from "@/lib/seo/google";
 import { gscFilterFor, type MatchType } from "@/lib/seo/match";
 
 export { normalizeKeyword, type MatchType } from "@/lib/seo/match";
@@ -151,11 +151,12 @@ export function aggregate(rows: DailyRow[]): Aggregate {
 // deux dates (bornes incluses) et l'écrit dans seo_keyword_daily (upsert).
 export async function syncKeyword(
   admin: Admin,
+  gsc: GscTarget,
   kw: Pick<SeoKeyword, "id" | "keyword" | "match_type">,
   startDate: string,
   endDate: string
 ): Promise<number> {
-  const rows = await gscQuery({
+  const rows = await gscQuery(gsc, {
     startDate,
     endDate,
     dimensions: ["date"],
@@ -194,7 +195,7 @@ export function backfillRange() {
 // Synchro de tous les mots-clés. Par défaut les 10 derniers jours (Search
 // Console consolide ses chiffres avec 2-3 jours de retard) ; `full` refait
 // les 16 mois (utile si le cron a été coupé longtemps).
-export async function syncAll(admin: Admin, full = false) {
+export async function syncAll(admin: Admin, gsc: GscTarget, full = false) {
   const { data, error } = await admin
     .from("seo_keywords")
     .select("id, keyword, match_type, last_synced_at");
@@ -207,8 +208,8 @@ export async function syncAll(admin: Admin, full = false) {
   const fresh = full ? all : all.filter((k) => !k.last_synced_at);
   const known = full ? [] : all.filter((k) => k.last_synced_at);
   const results = [
-    ...(await syncMany(admin, fresh, backfillStart, end)),
-    ...(await syncMany(admin, known, recentStart, end)),
+    ...(await syncMany(admin, gsc, fresh, backfillStart, end)),
+    ...(await syncMany(admin, gsc, known, recentStart, end)),
   ];
   return {
     keywords: results.length,
@@ -224,6 +225,7 @@ export async function syncAll(admin: Admin, full = false) {
 // les autres.
 export async function syncMany(
   admin: Admin,
+  gsc: GscTarget,
   keywords: Pick<SeoKeyword, "id" | "keyword" | "match_type">[],
   startDate: string,
   endDate: string
@@ -233,7 +235,7 @@ export async function syncMany(
   const worker = async () => {
     for (let kw = queue.shift(); kw; kw = queue.shift()) {
       try {
-        const rows = await syncKeyword(admin, kw, startDate, endDate);
+        const rows = await syncKeyword(admin, gsc, kw, startDate, endDate);
         results.push({ keyword: kw.keyword, rows });
       } catch (err) {
         results.push({

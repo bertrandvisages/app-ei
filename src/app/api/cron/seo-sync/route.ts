@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getSeoConfig } from "@/lib/seo/google";
+import { loadSeoSetup } from "@/lib/seo/google";
 import { syncAll } from "@/lib/seo/keywords";
 
 // Cron : archive chaque jour l'historique Search Console des mots-clés suivis
@@ -9,7 +9,8 @@ import { syncAll } from "@/lib/seo/keywords";
 //     https://dash.lenoncote.fr/api/cron/seo-sync
 //
 // Env vars requises (Runtime) : CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY,
-// GOOGLE_SERVICE_ACCOUNT_JSON, GSC_SITE_URL, GA4_PROPERTY_ID.
+// GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET. Le compte Google et la
+// propriété Search Console viennent de l'onglet Connexion (seo_settings).
 
 export const dynamic = "force-dynamic";
 
@@ -26,15 +27,16 @@ export async function GET(request: Request) {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
       return NextResponse.json({ error: "Configuration serveur incomplète." }, { status: 500 });
     }
-    const config = getSeoConfig();
-    if (!config.configured) {
+    const admin = createAdminClient();
+    const setup = await loadSeoSetup(admin);
+    if (!setup.gsc) {
       return NextResponse.json(
-        { error: `Google non configuré : ${config.missing.join(", ")}` },
+        { error: `Search Console non configurée : ${setup.problems.gsc}` },
         { status: 500 }
       );
     }
 
-    const result = await syncAll(createAdminClient());
+    const result = await syncAll(admin, setup.gsc);
     console.info(
       `[cron/seo-sync] ${result.keywords} mot(s)-clé(s), ${result.failed.length} échec(s), ${result.start} → ${result.end}`
     );
