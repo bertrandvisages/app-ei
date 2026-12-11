@@ -181,7 +181,12 @@ export type GscQuery = {
   startDate: string;
   endDate: string;
   dimensions?: ("date" | "query" | "page" | "country" | "device")[];
-  filters?: { dimension: "query" | "page"; operator: "equals" | "contains"; expression: string }[];
+  filters?: {
+    dimension: "query" | "page";
+    // includingRegex : syntaxe RE2 (cf. src/lib/seo/match.ts)
+    operator: "equals" | "contains" | "includingRegex";
+    expression: string;
+  }[];
   rowLimit?: number;
 };
 

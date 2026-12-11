@@ -5,7 +5,9 @@ import {
   aggregate,
   backfillRange,
   currentUserId,
+  EDITORIAL_FIELDS,
   fetchDailyRows,
+  KEYWORD_COLUMNS,
   normalizeKeyword,
   requireAdmin,
   syncKeyword,
@@ -18,9 +20,10 @@ import {
 // GET  ?days=28              → liste + période courante / précédente + série
 // GET  ?history=<id>&days=…  → historique quotidien d'un mot-clé (days=all ok)
 // GET  ?names=1              → juste les mots-clés suivis
-// POST { keyword, match_type?, target_url?, notes? } → crée + rattrapage 16 mois
-// PUT  { id, ...champs }     → modifie (re-rattrapage si mot-clé/match changé)
+// POST { keyword, match_type?, target_url?, notes?, …éditorial } → crée + rattrapage 16 mois
+// PUT  { id, ...champs }     → modifie (re-rattrapage si formulation/correspondance changée)
 // DELETE ?id=<id>
+// Import CSV en masse : /api/seo/keywords/import
 
 export const dynamic = "force-dynamic";
 
@@ -33,13 +36,40 @@ function errorResponse(err: unknown, tag: string) {
 }
 
 function cleanMatch(v: unknown): MatchType {
-  return v === "contains" ? "contains" : "exact";
+  return v === "contains" || v === "exact" ? v : "variants";
 }
 
 function cleanText(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const t = v.trim();
   return t ? t : null;
+}
+
+function cleanNumber(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v.replace(/[\s ]/g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+// Champs éditoriaux présents dans le body (mise à jour partielle).
+function editorialPatch(body: Record<string, unknown>): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  for (const f of EDITORIAL_FIELDS) {
+    if (body[f] === undefined) continue;
+    patch[f] =
+      f === "monthly_volume"
+        ? (() => {
+            const n = cleanNumber(body[f]);
+            return n == null ? null : Math.round(n);
+          })()
+        : f === "cpc" || f === "competition"
+          ? cleanNumber(body[f])
+          : cleanText(body[f]);
+  }
+  return patch;
 }
 
 export async function GET(request: Request) {
@@ -75,7 +105,7 @@ export async function GET(request: Request) {
     const period = periodRanges(url.searchParams.get("days"));
     const { data: keywords, error } = await admin
       .from("seo_keywords")
-      .select("id, keyword, match_type, target_url, notes, last_synced_at, created_at")
+      .select(KEYWORD_COLUMNS)
       .order("keyword", { ascending: true });
     if (error) throw new Error(error.message);
 
@@ -87,7 +117,7 @@ export async function GET(request: Request) {
       byKeyword.set(r.keyword_id, list);
     }
 
-    const list = ((keywords ?? []) as SeoKeyword[]).map((kw) => {
+    const list = ((keywords ?? []) as unknown as SeoKeyword[]).map((kw) => {
       const kwRows = byKeyword.get(kw.id) ?? [];
       const current = kwRows.filter((r) => r.date >= period.start);
       const previous = kwRows.filter((r) => r.date <= period.prevEnd);
@@ -125,11 +155,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Body JSON invalide" }, { status: 400 });
     }
 
-    const keyword = normalizeKeyword(typeof body.keyword === "string" ? body.keyword : "");
+    const raw = typeof body.keyword === "string" ? body.keyword.replace(/\s+/g, " ").trim() : "";
+    const keyword = normalizeKeyword(raw);
     if (!keyword) {
       return NextResponse.json({ error: "Mot-clé vide" }, { status: 400 });
     }
-    if (keyword.length > 200) {
+    if (keyword.length > 300) {
       return NextResponse.json({ error: "Mot-clé trop long" }, { status: 400 });
     }
 
@@ -138,27 +169,30 @@ export async function POST(request: Request) {
       .from("seo_keywords")
       .insert({
         keyword,
+        label: raw,
         match_type: cleanMatch(body.match_type),
         target_url: cleanText(body.target_url),
         notes: cleanText(body.notes),
+        ...editorialPatch(body),
         created_by: await currentUserId(),
       })
-      .select("id, keyword, match_type, target_url, notes, last_synced_at, created_at")
+      .select(KEYWORD_COLUMNS)
       .single();
     if (error) {
       if (error.code === "23505") {
-        return NextResponse.json({ error: `« ${keyword} » est déjà suivi` }, { status: 409 });
+        return NextResponse.json({ error: `« ${raw} » est déjà suivi` }, { status: 409 });
       }
       throw new Error(error.message);
     }
 
     // Rattrapage immédiat des 16 mois disponibles. Si Google n'est pas encore
-    // configuré ou refuse, le mot-clé reste créé : le cron le rattrapera.
+    // configuré ou refuse, le mot-clé reste créé : la prochaine synchro le
+    // rattrapera (mot-clé jamais synchronisé → 16 mois).
     let syncError: string | null = null;
     if (getSeoConfig().configured) {
       try {
         const { start, end } = backfillRange();
-        await syncKeyword(admin, created as SeoKeyword, start, end);
+        await syncKeyword(admin, created as unknown as SeoKeyword, start, end);
       } catch (err) {
         syncError = err instanceof Error ? err.message : String(err);
       }
@@ -195,11 +229,13 @@ export async function PUT(request: Request) {
     }
 
     // Mise à jour partielle : seuls les champs présents dans le body.
-    const patch: Record<string, unknown> = {};
+    const patch: Record<string, unknown> = editorialPatch(body);
     if (body.keyword !== undefined) {
-      const k = normalizeKeyword(String(body.keyword));
+      const raw = String(body.keyword).replace(/\s+/g, " ").trim();
+      const k = normalizeKeyword(raw);
       if (!k) return NextResponse.json({ error: "Mot-clé vide" }, { status: 400 });
       patch.keyword = k;
+      patch.label = raw;
     }
     if (body.match_type !== undefined) patch.match_type = cleanMatch(body.match_type);
     if (body.target_url !== undefined) patch.target_url = cleanText(body.target_url);
@@ -209,7 +245,7 @@ export async function PUT(request: Request) {
       .from("seo_keywords")
       .update(patch)
       .eq("id", id)
-      .select("id, keyword, match_type, target_url, notes, last_synced_at, created_at")
+      .select(KEYWORD_COLUMNS)
       .single();
     if (error) {
       if (error.code === "23505") {
@@ -218,12 +254,13 @@ export async function PUT(request: Request) {
       throw new Error(error.message);
     }
 
-    // Mot-clé ou type de correspondance changé : l'historique ne vaut plus
-    // rien, on le vide et on refait le rattrapage.
-    const kw = updated as SeoKeyword;
+    // Formulation ou type de correspondance changé : l'historique ne vaut
+    // plus rien, on le vide et on refait le rattrapage.
+    const kw = updated as unknown as SeoKeyword;
     let syncError: string | null = null;
     if (kw.keyword !== before.keyword || kw.match_type !== before.match_type) {
       await admin.from("seo_keyword_daily").delete().eq("keyword_id", id);
+      await admin.from("seo_keywords").update({ last_synced_at: null }).eq("id", id);
       if (getSeoConfig().configured) {
         try {
           const { start, end } = backfillRange();

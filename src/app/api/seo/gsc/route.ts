@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { GoogleApiError, getSeoConfig, gscQuery, periodRanges, type GscRow } from "@/lib/seo/google";
-import { normalizeKeyword, requireAdmin } from "@/lib/seo/keywords";
+import { requireAdmin } from "@/lib/seo/keywords";
+import { gscFilterFor, type MatchType } from "@/lib/seo/match";
+
+function cleanMatch(v: string | null): MatchType {
+  return v === "contains" || v === "exact" ? v : "variants";
+}
 
 // Statistiques Search Console, lues en direct (rien n'est stocké).
 //
 // GET ?days=28                            → totaux, courbe, top requêtes, top pages
-// GET ?days=28&keyword=…&match=exact|contains → pages qui se positionnent sur ce mot-clé
+// GET ?days=28&keyword=…&match=variants|exact|contains → pages qui se positionnent sur ce mot-clé
 
 export const dynamic = "force-dynamic";
 
@@ -38,13 +43,7 @@ export async function GET(request: Request) {
       const pages = await gscQuery({
         ...range,
         dimensions: ["page"],
-        filters: [
-          {
-            dimension: "query",
-            operator: url.searchParams.get("match") === "contains" ? "contains" : "equals",
-            expression: normalizeKeyword(keywordParam),
-          },
-        ],
+        filters: [{ dimension: "query", ...gscFilterFor(keywordParam, cleanMatch(url.searchParams.get("match"))) }],
         rowLimit: 10,
       });
       return NextResponse.json({

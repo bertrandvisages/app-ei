@@ -21,10 +21,11 @@ create table if not exists public.seo_keywords (
   id              uuid primary key default gen_random_uuid(),
   -- Toujours en minuscules, espaces normalisés (les requêtes GSC le sont).
   keyword         text not null unique,
+  -- 'variants' → requête = ce mot-clé, aux accents/tirets/pluriel près
   -- 'exact'    → la requête Google est exactement ce mot-clé
   -- 'contains' → toutes les requêtes qui contiennent ce mot-clé (agrégées)
-  match_type      text not null default 'exact'
-                  check (match_type in ('exact', 'contains')),
+  -- (contrainte et défaut redéfinis plus bas, section v2)
+  match_type      text not null default 'exact',
   -- Page du site qu'on veut voir se positionner sur ce mot-clé (indicatif).
   target_url      text,
   notes           text,
@@ -54,3 +55,30 @@ comment on table public.seo_keyword_daily is
 
 alter table public.seo_keywords enable row level security;
 alter table public.seo_keyword_daily enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- v2 : colonnes du tableau de mots-clés éditorial (import CSV) + mode
+-- « variants ». Rejouable : à relancer même si la v1 a déjà été exécutée.
+-- ---------------------------------------------------------------------------
+
+alter table public.seo_keywords
+  -- Libellé tel qu'écrit (casse conservée : « FCPI », « LBO »). `keyword`
+  -- reste la forme normalisée en minuscules, clé d'unicité et de matching.
+  add column if not exists label           text,
+  add column if not exists section         text,              -- « Liste initiale », « Recommandé »
+  add column if not exists theme           text,              -- « Fiscalité », « Dette privée »…
+  add column if not exists popularity      text,              -- « Très recherché », « Niche »…
+  add column if not exists variant_of      text,              -- « À utiliser en variante de… »
+  add column if not exists caution         text,              -- consigne « Attention »
+  add column if not exists seed_keyword    text,              -- « Mot-clé de départ »
+  add column if not exists monthly_volume  integer,           -- recherches Google / mois
+  add column if not exists cpc             double precision,  -- coût par clic Ads (€)
+  add column if not exists competition     double precision,  -- concurrence Ads, 0 à 1
+  add column if not exists remark          text;
+
+-- 'variants' : tolère accents, tirets, apostrophes, pluriel (par défaut).
+alter table public.seo_keywords drop constraint if exists seo_keywords_match_type_check;
+alter table public.seo_keywords
+  add constraint seo_keywords_match_type_check
+  check (match_type in ('exact', 'contains', 'variants'));
+alter table public.seo_keywords alter column match_type set default 'variants';

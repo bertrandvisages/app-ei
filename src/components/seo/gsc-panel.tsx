@@ -7,6 +7,7 @@ import { Delta, LineChart, StatTile } from "@/components/seo/charts";
 import { useSeoFetch } from "@/components/seo/use-seo-fetch";
 import { SetupNotice } from "@/components/seo/setup-notice";
 import { fmtCompact, fmtInt, fmtPct, fmtPos, relDelta, shortPath } from "@/lib/seo/format";
+import { canonical, splitAlternatives } from "@/lib/seo/match";
 
 type Totals = { clicks: number; impressions: number; ctr: number | null; position: number | null };
 type Row = { clicks: number; impressions: number; ctr: number; position: number };
@@ -26,9 +27,11 @@ export function GscPanel({ days }: { days: number }) {
   const tracked = useSeoFetch<{ keywords: { keyword: string; match_type: string }[] }>("/api/seo/keywords?names=1");
   const [added, setAdded] = useState<Set<string>>(new Set());
 
+  // Forme canonique : « capital risque » est reconnu comme suivi si
+  // « capital-risque » l'est (mode variantes, accents/tirets/pluriel).
   const trackedSet = useMemo(() => {
-    const s = new Set(added);
-    for (const k of tracked.data?.keywords ?? []) if (k.match_type === "exact") s.add(k.keyword);
+    const s = new Set([...added].map(canonical));
+    for (const k of tracked.data?.keywords ?? []) for (const alt of splitAlternatives(k.keyword)) s.add(canonical(alt));
     return s;
   }, [tracked.data, added]);
 
@@ -37,7 +40,7 @@ export function GscPanel({ days }: { days: number }) {
       const res = await fetch("/api/seo/keywords", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keyword: query, match_type: "exact" }),
+        body: JSON.stringify({ keyword: query, match_type: "variants" }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `Erreur ${res.status}`);
@@ -121,7 +124,7 @@ export function GscPanel({ days }: { days: number }) {
                     <td className="px-3 py-1.5 text-right tabular-nums">{fmtInt(q.impressions)}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{fmtPos(q.position)}</td>
                     <td className="px-3 py-1.5 text-right">
-                      {trackedSet.has(q.query) ? (
+                      {trackedSet.has(canonical(q.query)) ? (
                         <span className="text-xs text-muted-foreground">suivi</span>
                       ) : (
                         <Button variant="ghost" size="sm" onClick={() => follow(q.query)}>

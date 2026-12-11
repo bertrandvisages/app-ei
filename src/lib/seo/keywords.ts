@@ -2,17 +2,55 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { addDays, gscQuery, isoDate } from "@/lib/seo/google";
+import { gscFilterFor, type MatchType } from "@/lib/seo/match";
 
-export type MatchType = "exact" | "contains";
+export { normalizeKeyword, type MatchType } from "@/lib/seo/match";
+
+// Colonnes éditoriales du tableau de mots-clés (import CSV).
+export const EDITORIAL_FIELDS = [
+  "section",
+  "theme",
+  "popularity",
+  "variant_of",
+  "caution",
+  "seed_keyword",
+  "monthly_volume",
+  "cpc",
+  "competition",
+  "remark",
+] as const;
+
+export const KEYWORD_COLUMNS = [
+  "id",
+  "keyword",
+  "label",
+  "match_type",
+  "target_url",
+  "notes",
+  "last_synced_at",
+  "created_at",
+  ...EDITORIAL_FIELDS,
+].join(", ");
 
 export type SeoKeyword = {
   id: string;
   keyword: string;
+  label: string | null;
   match_type: MatchType;
   target_url: string | null;
   notes: string | null;
   last_synced_at: string | null;
   created_at: string;
+  section: string | null;
+  theme: string | null;
+  popularity: string | null;
+  variant_of: string | null;
+  caution: string | null;
+  seed_keyword: string | null;
+  monthly_volume: number | null;
+  cpc: number | null;
+  competition: number | null;
+  remark: string | null;
 };
 
 export type DailyRow = {
@@ -25,11 +63,6 @@ export type DailyRow = {
 };
 
 type Admin = ReturnType<typeof createAdminClient>;
-
-// Search Console renvoie les requêtes en minuscules, espaces simples.
-export function normalizeKeyword(raw: string): string {
-  return raw.toLowerCase().replace(/\s+/g, " ").trim();
-}
 
 // Contrôle commun aux routes SEO : utilisateur connecté ET admin.
 // Renvoie une NextResponse d'erreur, ou null si l'accès est autorisé.
@@ -126,14 +159,7 @@ export async function syncKeyword(
     startDate,
     endDate,
     dimensions: ["date"],
-    filters: [
-      {
-        dimension: "query",
-        // Vocabulaire de l'API Search Console : « equals », pas « exact ».
-        operator: kw.match_type === "contains" ? "contains" : "equals",
-        expression: kw.keyword,
-      },
-    ],
+    filters: [{ dimension: "query", ...gscFilterFor(kw.keyword, kw.match_type) }],
     rowLimit: 25000,
   });
   const records: DailyRow[] = rows
@@ -171,15 +197,24 @@ export function backfillRange() {
 export async function syncAll(admin: Admin, full = false) {
   const { data, error } = await admin
     .from("seo_keywords")
-    .select("id, keyword, match_type");
+    .select("id, keyword, match_type, last_synced_at");
   if (error) throw new Error(`seo_keywords : ${error.message}`);
+  const all = (data ?? []) as Pick<SeoKeyword, "id" | "keyword" | "match_type" | "last_synced_at">[];
   const end = addDays(isoDate(new Date()), -1);
-  const start = full ? backfillRange().start : addDays(end, -9);
-  const results = await syncMany(admin, (data ?? []) as SeoKeyword[], start, end);
+  const recentStart = addDays(end, -9);
+  const backfillStart = backfillRange().start;
+  // Jamais synchronisés (ex. importés avant la connexion Google) : 16 mois.
+  const fresh = full ? all : all.filter((k) => !k.last_synced_at);
+  const known = full ? [] : all.filter((k) => k.last_synced_at);
+  const results = [
+    ...(await syncMany(admin, fresh, backfillStart, end)),
+    ...(await syncMany(admin, known, recentStart, end)),
+  ];
   return {
     keywords: results.length,
+    backfilled: fresh.length,
     failed: results.filter((r) => r.error),
-    start,
+    start: full ? backfillStart : recentStart,
     end,
   };
 }
