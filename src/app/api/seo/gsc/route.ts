@@ -1,0 +1,104 @@
+import { NextResponse } from "next/server";
+import { GoogleApiError, getSeoConfig, gscQuery, periodRanges, type GscRow } from "@/lib/seo/google";
+import { normalizeKeyword, requireAdmin } from "@/lib/seo/keywords";
+
+// Statistiques Search Console, lues en direct (rien n'est stocké).
+//
+// GET ?days=28                            → totaux, courbe, top requêtes, top pages
+// GET ?days=28&keyword=…&match=exact|contains → pages qui se positionnent sur ce mot-clé
+
+export const dynamic = "force-dynamic";
+
+function totals(rows: GscRow[]) {
+  const r = rows[0];
+  return {
+    clicks: r?.clicks ?? 0,
+    impressions: r?.impressions ?? 0,
+    ctr: r && r.impressions > 0 ? r.ctr : null,
+    position: r && r.impressions > 0 ? r.position : null,
+  };
+}
+
+export async function GET(request: Request) {
+  try {
+    const denied = await requireAdmin();
+    if (denied) return denied;
+
+    const config = getSeoConfig();
+    if (!config.configured) {
+      return NextResponse.json({ configured: false, missing: config.missing });
+    }
+
+    const url = new URL(request.url);
+    const period = periodRanges(url.searchParams.get("days"));
+    const range = { startDate: period.start, endDate: period.end };
+
+    const keywordParam = url.searchParams.get("keyword");
+    if (keywordParam) {
+      const pages = await gscQuery({
+        ...range,
+        dimensions: ["page"],
+        filters: [
+          {
+            dimension: "query",
+            operator: url.searchParams.get("match") === "contains" ? "contains" : "equals",
+            expression: normalizeKeyword(keywordParam),
+          },
+        ],
+        rowLimit: 10,
+      });
+      return NextResponse.json({
+        configured: true,
+        period,
+        pages: pages.map((r) => ({
+          page: r.keys?.[0] ?? "",
+          clicks: r.clicks,
+          impressions: r.impressions,
+          ctr: r.ctr,
+          position: r.position,
+        })),
+      });
+    }
+
+    const [current, previous, daily, queries, pages] = await Promise.all([
+      gscQuery({ ...range }),
+      gscQuery({ startDate: period.prevStart, endDate: period.prevEnd }),
+      gscQuery({ ...range, dimensions: ["date"], rowLimit: 500 }),
+      gscQuery({ ...range, dimensions: ["query"], rowLimit: 100 }),
+      gscQuery({ ...range, dimensions: ["page"], rowLimit: 50 }),
+    ]);
+
+    return NextResponse.json({
+      configured: true,
+      period,
+      current: totals(current),
+      previous: totals(previous),
+      daily: daily.map((r) => ({
+        date: r.keys?.[0] ?? "",
+        clicks: r.clicks,
+        impressions: r.impressions,
+        position: r.position,
+      })),
+      queries: queries.map((r) => ({
+        query: r.keys?.[0] ?? "",
+        clicks: r.clicks,
+        impressions: r.impressions,
+        ctr: r.ctr,
+        position: r.position,
+      })),
+      pages: pages.map((r) => ({
+        page: r.keys?.[0] ?? "",
+        clicks: r.clicks,
+        impressions: r.impressions,
+        ctr: r.ctr,
+        position: r.position,
+      })),
+    });
+  } catch (err) {
+    console.error("[seo/gsc] Erreur:", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Erreur inconnue" },
+      { status: err instanceof GoogleApiError && err.status === 403 ? 403 : 500 }
+    );
+  }
+}

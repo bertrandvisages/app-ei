@@ -41,6 +41,7 @@ Le status badge dans les tables affiche **Modifié** quand `updated_at > publish
 | `/dashboard/auteurs` | `authors` table | CRUD, upload photo Supabase Storage |
 | `/dashboard/abonnes` | `subscribers` ∪ `inscrits` | filtres, tri, suppression admin |
 | `/dashboard/utilisateurs` | `profiles` | admin only, créer/supprimer éditeurs |
+| `/dashboard/seo` | `seo_keywords` + API Google | admin only : mots-clés suivis (historique de positions), Search Console et GA4 en direct |
 
 Les routes de contenu vivent sous `/api/content/*`. Elles s'appelaient `/api/wordpress/*` jusqu'au 18 novembre 2026, nom hérité de la migration d'origine ; si tu croises ce chemin quelque part, il est périmé.
 
@@ -67,6 +68,14 @@ Bucket `media`, public read. RLS autorise les authentifiés à INSERT/UPDATE/DEL
 - `/api/generate-image` : prompt construit serveur à partir de `style` + `title` + `content`, préfixe photoréaliste hardcodé (voir AGENTS.md du repo `lenoncote`)
 - `/api/generate-citation` : Gemini 2.5 Flash, `thinkingConfig.thinkingBudget=0` pour éviter les troncatures
 - Requiert `GEMINI_API_KEY` runtime côté serveur
+
+## Google Search Console + GA4 (module SEO)
+
+- Accès par **compte de service** (pas d'OAuth interactif), JWT signé à la main dans `src/lib/seo/google.ts`, aucune dépendance npm.
+- Runtime : `GOOGLE_SERVICE_ACCOUNT_JSON` (clé JSON brute ou en base64, conseillé), `GSC_SITE_URL` (`sc-domain:lenoncote.fr` ou préfixe d'URL), `GA4_PROPERTY_ID` (ID **numérique** de la propriété, pas le `G-…`).
+- L'e-mail du compte de service doit être ajouté comme utilisateur de la propriété Search Console **et** comme Lecteur de la propriété GA4, sinon 403.
+- GA4 affichée = la nôtre (`G-DHHWE8LZ37`), pas celle du conteneur GTM du client. GA4 ne compte que les visiteurs ayant accepté les cookies (tarteaucitron).
+- Schéma : `supabase-seo.sql` (RLS activée sans policy : accès uniquement via les routes, en service_role).
 
 ## Coolify webhook
 
@@ -123,6 +132,11 @@ Si tu ajoutes une env var et un simple Restart ne la voit pas, fais un **Redeplo
 | `/api/users/create` | POST | **admin** | crée un éditeur (service_role) |
 | `/api/users/delete` | POST | **admin** | supprime un éditeur |
 | `/api/subscribers/delete` | POST | **admin** | supprime un abonné (wp ou inscription) |
+| `/api/seo/keywords` | GET/POST/PUT/DELETE | **admin** | mots-clés suivis + chiffres agrégés ; POST rattrape 16 mois d'historique GSC |
+| `/api/seo/gsc` | GET | **admin** | Search Console en direct (totaux, courbe, requêtes, pages) |
+| `/api/seo/ga4` | GET | **admin** | GA4 Data API en direct (totaux, courbe, pages, canaux) |
+| `/api/seo/sync` | POST | **admin** | bouton « Mettre à jour maintenant » (même synchro que le cron) |
+| `/api/cron/seo-sync` | GET | `Bearer CRON_SECRET` | archive chaque jour les 10 derniers jours GSC des mots-clés dans `seo_keyword_daily`. Scheduled Task Coolify quotidienne. |
 | `/api/cron/publish-scheduled` | GET | `Bearer CRON_SECRET` | publie les dossiers/contributions `programme` dont `scheduled_publish_at` est passé, puis 1 rebuild. Appelé par une Scheduled Task Coolify (`0 8 * * *`). |
 
 Toutes les routes wrappent leur logique dans try/catch et renvoient **toujours** du JSON (jamais un body vide même en 500), pour éviter le `JSON.parse unexpected end of data` côté client.

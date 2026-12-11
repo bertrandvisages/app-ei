@@ -1,0 +1,56 @@
+-- Module « SEO » du dashboard : mots-clés suivis + historique de positions.
+--
+-- Les statistiques globales Search Console et GA4 sont lues EN DIRECT par les
+-- API Google (rien n'est stocké). Seul l'historique des mots-clés suivis est
+-- archivé ici, jour par jour : Search Console ne garde que 16 mois, cette
+-- table garde tout.
+--
+-- Alimentation :
+--   - à l'ajout d'un mot-clé : rattrapage des 16 derniers mois (API GSC) ;
+--   - chaque jour : /api/cron/seo-sync recharge les 10 derniers jours de tous
+--     les mots-clés (Search Console consolide ses chiffres avec 2-3 jours de
+--     retard, la réécriture remplace les valeurs provisoires).
+--
+-- Accès : uniquement via les routes serveur du dashboard (service_role, qui
+-- passe outre la RLS) après contrôle du rôle admin. RLS activée SANS policy
+-- => ni anon ni authenticated ne lisent ces tables directement.
+--
+-- Sûr à (ré)exécuter (if not exists). À LANCER dans Supabase Studio → SQL Editor.
+
+create table if not exists public.seo_keywords (
+  id              uuid primary key default gen_random_uuid(),
+  -- Toujours en minuscules, espaces normalisés (les requêtes GSC le sont).
+  keyword         text not null unique,
+  -- 'exact'    → la requête Google est exactement ce mot-clé
+  -- 'contains' → toutes les requêtes qui contiennent ce mot-clé (agrégées)
+  match_type      text not null default 'exact'
+                  check (match_type in ('exact', 'contains')),
+  -- Page du site qu'on veut voir se positionner sur ce mot-clé (indicatif).
+  target_url      text,
+  notes           text,
+  last_synced_at  timestamptz,
+  created_at      timestamptz not null default now(),
+  created_by      uuid references auth.users(id) on delete set null
+);
+
+create table if not exists public.seo_keyword_daily (
+  keyword_id   uuid not null references public.seo_keywords(id) on delete cascade,
+  date         date not null,
+  clicks       integer not null default 0,
+  impressions  integer not null default 0,
+  ctr          double precision not null default 0,
+  -- Position moyenne Google du jour (1 = premier résultat).
+  position     double precision not null default 0,
+  primary key (keyword_id, date)
+);
+
+create index if not exists seo_keyword_daily_date_idx
+  on public.seo_keyword_daily (date);
+
+comment on table public.seo_keywords is
+  'Mots-clés SEO suivis (module SEO du dashboard).';
+comment on table public.seo_keyword_daily is
+  'Historique quotidien Search Console des mots-clés suivis (archivé au-delà des 16 mois de GSC).';
+
+alter table public.seo_keywords enable row level security;
+alter table public.seo_keyword_daily enable row level security;
