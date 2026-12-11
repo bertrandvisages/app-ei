@@ -30,6 +30,11 @@ export const KEYWORD_COLUMNS = [
   "last_synced_at",
   "created_at",
   ...EDITORIAL_FIELDS,
+  "top_page",
+  "top_page_clicks",
+  "top_page_impressions",
+  "top_page_position",
+  "ranking_pages",
 ].join(", ");
 
 export type SeoKeyword = {
@@ -51,6 +56,12 @@ export type SeoKeyword = {
   cpc: number | null;
   competition: number | null;
   remark: string | null;
+  // Page que Google affiche le plus sur ce mot-clé (90 derniers jours).
+  top_page: string | null;
+  top_page_clicks: number | null;
+  top_page_impressions: number | null;
+  top_page_position: number | null;
+  ranking_pages: number | null;
 };
 
 export type DailyRow = {
@@ -179,9 +190,28 @@ export async function syncKeyword(
       .upsert(records.slice(i, i + 500), { onConflict: "keyword_id,date" });
     if (error) throw new Error(`upsert historique « ${kw.keyword} » : ${error.message}`);
   }
+
+  // Page qui se positionne : sur 90 jours (assez pour les mots-clés peu
+  // recherchés), celle qui rapporte le plus de clics, puis d'impressions.
+  const pages = await gscQuery(gsc, {
+    startDate: addDays(endDate, -89),
+    endDate,
+    dimensions: ["page"],
+    filters: [{ dimension: "query", ...gscFilterFor(kw.keyword, kw.match_type) }],
+    rowLimit: 50,
+  });
+  const top = [...pages].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)[0];
+
   await admin
     .from("seo_keywords")
-    .update({ last_synced_at: new Date().toISOString() })
+    .update({
+      last_synced_at: new Date().toISOString(),
+      top_page: top?.keys?.[0] ?? null,
+      top_page_clicks: top ? Math.round(top.clicks) : null,
+      top_page_impressions: top ? Math.round(top.impressions) : null,
+      top_page_position: top ? top.position : null,
+      ranking_pages: pages.length,
+    })
     .eq("id", kw.id);
   return records.length;
 }

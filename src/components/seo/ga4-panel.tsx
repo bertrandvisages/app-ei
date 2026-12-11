@@ -3,6 +3,10 @@
 import { BarList, Delta, LineChart, StatTile } from "@/components/seo/charts";
 import { useSeoFetch } from "@/components/seo/use-seo-fetch";
 import { SetupNotice } from "@/components/seo/setup-notice";
+import { SortTh, useSorted } from "@/components/seo/sortable";
+
+type GKey = "path" | "views" | "users";
+type PageRow = { path: string; views: number; users: number };
 import { fmtCompact, fmtDuration, fmtInt, fmtPct, relDelta } from "@/lib/seo/format";
 
 type Totals = {
@@ -41,6 +45,7 @@ const CHANNELS: Record<string, string> = {
 
 export function Ga4Panel({ days, onSetup }: { days: number; onSetup: () => void }) {
   const { data, error, loading } = useSeoFetch<Ga4Response>(`/api/seo/ga4?days=${days}`);
+  const pages = useSorted<PageRow, GKey>(data?.pages ?? [], { key: "views", asc: false }, (r, k) => r[k], ["path"]);
 
   if (error) return <p className="text-sm text-red-700">{error}</p>;
   if (loading || !data) return <p className="py-12 text-center text-sm text-muted-foreground">Chargement de Google Analytics…</p>;
@@ -100,13 +105,13 @@ export function Ga4Panel({ days, onSetup }: { days: number; onSetup: () => void 
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
                 <tr className="border-b">
-                  <th className="px-3 py-2 text-left font-medium">Page</th>
-                  <th className="px-3 py-2 text-right font-medium">Vues</th>
-                  <th className="px-3 py-2 text-right font-medium">Visiteurs</th>
+                  <SortTh k="path" label="Page" align="left" sort={pages.sort} onSort={pages.toggle} />
+                  <SortTh k="views" label="Vues" sort={pages.sort} onSort={pages.toggle} />
+                  <SortTh k="users" label="Visiteurs" sort={pages.sort} onSort={pages.toggle} />
                 </tr>
               </thead>
               <tbody>
-                {data.pages.map((pg) => (
+                {pages.sorted.map((pg) => (
                   <tr key={pg.path} className="border-b last:border-0">
                     <td className="max-w-[360px] truncate px-3 py-1.5" title={pg.path}>
                       {pg.path}

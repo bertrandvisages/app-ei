@@ -54,6 +54,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `Maximum ${MAX_ROWS} lignes par import` }, { status: 400 });
     }
 
+    // Colonne « Page visée » présente dans le fichier : elle fait foi.
+    const withTarget = incoming.some((r) => "target_url" in r);
+
     // Une ligne par mot-clé normalisé (la dernière l'emporte).
     const byKeyword = new Map<string, Record<string, unknown>>();
     for (const r of incoming) {
@@ -72,6 +75,7 @@ export async function POST(request: Request) {
               ? numOrNull(r[f])
               : str(r[f]);
       }
+      if (withTarget) record.target_url = str(r.target_url);
       byKeyword.set(keyword, record);
     }
     const records = [...byKeyword.values()];
@@ -81,9 +85,10 @@ export async function POST(request: Request) {
     if (readError) throw new Error(readError.message);
     const known = new Set((existing ?? []).map((k: { keyword: string }) => k.keyword));
 
-    // Upsert sur `keyword` : ne contient ni match_type, ni target_url, ni
-    // notes → ces colonnes restent intactes pour les mots-clés existants et
-    // prennent leur valeur par défaut (variants) pour les nouveaux.
+    // Upsert sur `keyword` : ne contient ni match_type ni notes (ni
+    // target_url si le fichier n'a pas cette colonne) → ces colonnes restent
+    // intactes pour les mots-clés existants ; match_type prend sa valeur par
+    // défaut (variants) pour les nouveaux.
     const saved: Pick<SeoKeyword, "id" | "keyword" | "match_type">[] = [];
     for (let i = 0; i < records.length; i += 200) {
       const { data, error } = await admin

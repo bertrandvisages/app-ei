@@ -10,7 +10,8 @@ import { Delta, LineChart, Sparkline } from "@/components/seo/charts";
 import { ImportDialog } from "@/components/seo/import-dialog";
 import { SetupNotice } from "@/components/seo/setup-notice";
 import { useSeoFetch } from "@/components/seo/use-seo-fetch";
-import { fmtDateTime, fmtInt, fmtPct, fmtPos, relDelta, shortPath } from "@/lib/seo/format";
+import { fmtDateTime, fmtInt, fmtPct, fmtPos, relDelta, samePage, shortPath } from "@/lib/seo/format";
+import { SortTh, useSorted, type SortValue } from "@/components/seo/sortable";
 import { MATCH_LABELS, splitAlternatives, type MatchType } from "@/lib/seo/match";
 import type { Aggregate, DailyRow, SeoKeyword } from "@/lib/seo/keywords";
 
@@ -25,7 +26,28 @@ type ListResponse = {
   keywords: KwItem[];
 };
 
-type SortKey = "keyword" | "volume" | "position" | "clicks" | "impressions" | "ctr";
+type SortKey = "keyword" | "volume" | "position" | "clicks" | "impressions" | "ctr" | "page" | "trend";
+
+// Évolution = places gagnées sur la période (positif = progression).
+const trendOf = (k: { current: Aggregate; previous: Aggregate }) =>
+  k.current.position != null && k.previous.position != null ? k.previous.position - k.current.position : null;
+
+function sortValue(k: KwItem, key: SortKey): SortValue {
+  switch (key) {
+    case "keyword":
+      return labelOf(k).toLowerCase();
+    case "volume":
+      return k.monthly_volume;
+    case "ctr":
+      return k.current.ctr;
+    case "page":
+      return k.top_page ? shortPath(k.top_page) : null;
+    case "trend":
+      return trendOf(k);
+    default:
+      return k.current[key];
+  }
+}
 
 const ALL = "__all__";
 
@@ -56,7 +78,6 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
   const [search, setSearch] = useState("");
   const [theme, setTheme] = useState(ALL);
   const [section, setSection] = useState(ALL);
-  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "volume", asc: false });
   const [detailId, setDetailId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<KwItem | null>(null);
 
@@ -64,33 +85,25 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
   const themes = useMemo(() => [...new Set(all.map((k) => k.theme).filter(Boolean) as string[])].sort(), [all]);
   const sections = useMemo(() => [...new Set(all.map((k) => k.section).filter(Boolean) as string[])].sort(), [all]);
 
-  const rows = useMemo(() => {
+  const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = all.filter(
+    return all.filter(
       (k) =>
         (theme === ALL || k.theme === theme) &&
         (section === ALL || k.section === section) &&
-        (!q || k.keyword.includes(q) || (k.notes ?? "").toLowerCase().includes(q))
+        (!q ||
+          k.keyword.includes(q) ||
+          (k.notes ?? "").toLowerCase().includes(q) ||
+          (k.top_page ?? "").toLowerCase().includes(q) ||
+          (k.target_url ?? "").toLowerCase().includes(q))
     );
-    const val = (k: KwItem): number | string | null =>
-      sort.key === "keyword"
-        ? labelOf(k).toLowerCase()
-        : sort.key === "volume"
-          ? k.monthly_volume
-          : sort.key === "ctr"
-            ? k.current.ctr
-            : k.current[sort.key];
-    list.sort((a, b) => {
-      const va = val(a);
-      const vb = val(b);
-      if (va == null && vb == null) return 0;
-      if (va == null) return 1; // sans données : toujours en bas
-      if (vb == null) return -1;
-      const cmp = typeof va === "string" ? va.localeCompare(String(vb), "fr") : va - (vb as number);
-      return sort.asc ? cmp : -cmp;
-    });
-    return list;
-  }, [all, search, theme, section, sort]);
+  }, [all, search, theme, section]);
+  const { sorted: rows, sort, toggle } = useSorted<KwItem, SortKey>(
+    filtered,
+    { key: "volume", asc: false },
+    sortValue,
+    ["keyword", "position", "page"]
+  );
 
   const lastSync = useMemo(() => {
     const dates = all.map((k) => k.last_synced_at).filter(Boolean) as string[];
@@ -130,19 +143,6 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
       setSyncing(false);
     }
   };
-
-  const header = (key: SortKey, label: string, align: "left" | "right" = "right") => (
-    <th className={`px-3 py-2 font-medium ${align === "right" ? "text-right" : "text-left"}`}>
-      <button
-        type="button"
-        className="inline-flex items-center gap-1 hover:text-foreground"
-        onClick={() => setSort((s) => ({ key, asc: s.key === key ? !s.asc : key === "keyword" || key === "position" }))}
-      >
-        {label}
-        {sort.key === key && <span aria-hidden="true">{sort.asc ? "↑" : "↓"}</span>}
-      </button>
-    </th>
-  );
 
   return (
     <div className="space-y-4">
@@ -222,26 +222,27 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
         <table className="w-full text-sm">
           <thead className="border-b text-xs text-muted-foreground">
             <tr>
-              {header("keyword", "Mot-clé", "left")}
-              {header("volume", "Volume/mois")}
-              {header("position", "Position")}
-              {header("clicks", "Clics")}
-              {header("impressions", "Impressions")}
-              {header("ctr", "Taux de clic")}
-              <th className="px-3 py-2 text-left font-medium">Évolution</th>
+              <SortTh k="keyword" label="Mot-clé" align="left" sort={sort} onSort={toggle} />
+              <SortTh k="volume" label="Volume/mois" sort={sort} onSort={toggle} />
+              <SortTh k="position" label="Position" sort={sort} onSort={toggle} />
+              <SortTh k="clicks" label="Clics" sort={sort} onSort={toggle} />
+              <SortTh k="impressions" label="Impressions" sort={sort} onSort={toggle} />
+              <SortTh k="ctr" label="Taux de clic" sort={sort} onSort={toggle} />
+              <SortTh k="page" label="Page qui se positionne (90 j)" align="left" sort={sort} onSort={toggle} />
+              <SortTh k="trend" label="Évolution" align="left" sort={sort} onSort={toggle} />
               <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
             {loading && !data ? (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
+                <td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">
                   Chargement…
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">
+                <td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">
                   {all.length === 0
                     ? "Aucun mot-clé suivi. Ajoutez-en un, importez votre tableau, ou passez par l'onglet Search Console."
                     : "Aucun mot-clé ne correspond aux filtres."}
@@ -279,6 +280,9 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
                     <Delta value={relDelta(k.current.impressions, k.previous.impressions)} kind="percent" />
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{fmtPct(k.current.ctr)}</td>
+                  <td className="max-w-[260px] px-3 py-2">
+                    <RankingPage kw={k} />
+                  </td>
                   <td className="px-3 py-2">
                     <Sparkline values={k.series.map((s) => s.position)} />
                   </td>
@@ -327,6 +331,35 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
           }
         }}
       />
+    </div>
+  );
+}
+
+// Page que Google affiche sur ce mot-clé, comparée à la page visée.
+function RankingPage({ kw }: { kw: KwItem }) {
+  if (!kw.top_page) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        {kw.last_synced_at ? "aucune page" : "à synchroniser"}
+        {kw.target_url && <span className="block text-amber-800">visée{"\u00a0"}: {kw.target_url}, pas encore positionnée</span>}
+      </span>
+    );
+  }
+  const mismatch = kw.target_url && !samePage(kw.target_url, kw.top_page);
+  return (
+    <div className="min-w-0 text-xs">
+      <a href={kw.top_page} target="_blank" rel="noreferrer" className="block truncate text-sm hover:underline" title={kw.top_page}>
+        {shortPath(kw.top_page)}
+      </a>
+      <span className="text-muted-foreground tabular-nums">
+        {fmtInt(kw.top_page_clicks)} clic{(kw.top_page_clicks ?? 0) > 1 ? "s" : ""} · position {fmtPos(kw.top_page_position)}
+        {(kw.ranking_pages ?? 0) > 1 && ` · ${kw.ranking_pages} pages en concurrence`}
+      </span>
+      {mismatch && (
+        <span className="block text-amber-800" title={`Page visée : ${kw.target_url}`}>
+          ⚠ ≠ page visée {kw.target_url}
+        </span>
+      )}
     </div>
   );
 }

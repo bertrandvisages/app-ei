@@ -63,8 +63,8 @@ export async function GET(request: Request) {
       gscQuery(gsc, { ...range }),
       gscQuery(gsc, { startDate: period.prevStart, endDate: period.prevEnd }),
       gscQuery(gsc, { ...range, dimensions: ["date"], rowLimit: 500 }),
-      gscQuery(gsc, { ...range, dimensions: ["query"], rowLimit: 100 }),
-      gscQuery(gsc, { ...range, dimensions: ["page"], rowLimit: 50 }),
+      gscQuery(gsc, { ...range, dimensions: ["query"], rowLimit: 1000 }),
+      gscQuery(gsc, { ...range, dimensions: ["page"], rowLimit: 500 }),
     ]);
 
     return NextResponse.json({
