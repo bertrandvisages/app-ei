@@ -1,0 +1,3 @@
+# Dashboard d'administration : rien à indexer.
+User-agent: *
+Disallow: /

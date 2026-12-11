@@ -7,6 +7,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // robots.txt exclu : sinon il redirige vers /login et Google lit la page
+    // HTML de connexion comme un robots.txt (erreur dans Search Console).
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

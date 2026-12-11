@@ -11,6 +11,9 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "Le Non Coté - Dashboard",
   description: "Dashboard de gestion des actualités - Entrepreneurs Invest",
+  // Outil interne : jamais dans Google (doublé par robots.txt et l'en-tête
+  // X-Robots-Tag de next.config.ts).
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
