@@ -8,6 +8,10 @@ import { useSeoFetch } from "@/components/seo/use-seo-fetch";
 import { SetupNotice } from "@/components/seo/setup-notice";
 import { fmtCompact, fmtInt, fmtPct, fmtPos, relDelta, shortPath } from "@/lib/seo/format";
 import { canonical, splitAlternatives } from "@/lib/seo/match";
+import { SortTh, useSorted } from "@/components/seo/sortable";
+
+type QKey = "query" | "clicks" | "impressions" | "ctr" | "position";
+type PKey = "page" | "clicks" | "impressions" | "ctr" | "position";
 
 type Totals = { clicks: number; impressions: number; ctr: number | null; position: number | null };
 type Row = { clicks: number; impressions: number; ctr: number; position: number };
@@ -27,6 +31,18 @@ export function GscPanel({ days, onSetup }: { days: number; onSetup: () => void 
   const { data, error, loading } = useSeoFetch<GscResponse>(`/api/seo/gsc?days=${days}`);
   const tracked = useSeoFetch<{ keywords: { keyword: string; match_type: string }[] }>("/api/seo/keywords?names=1");
   const [added, setAdded] = useState<Set<string>>(new Set());
+  const queries = useSorted<Row & { query: string }, QKey>(
+    data?.queries ?? [],
+    { key: "clicks", asc: false },
+    (r, k) => (k === "query" ? r.query : r[k]),
+    ["query", "position"]
+  );
+  const pages = useSorted<Row & { page: string }, PKey>(
+    data?.pages ?? [],
+    { key: "clicks", asc: false },
+    (r, k) => (k === "page" ? shortPath(r.page) : r[k]),
+    ["page", "position"]
+  );
 
   // Forme canonique : « capital risque » est reconnu comme suivi si
   // « capital-risque » l'est (mode variantes, accents/tirets/pluriel).
@@ -104,26 +120,28 @@ export function GscPanel({ days, onSetup }: { days: number; onSetup: () => void 
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
                 <tr className="border-b">
-                  <th className="px-3 py-2 text-left font-medium">Requête</th>
-                  <th className="px-3 py-2 text-right font-medium">Clics</th>
-                  <th className="px-3 py-2 text-right font-medium">Impr.</th>
-                  <th className="px-3 py-2 text-right font-medium">Position</th>
+                  <SortTh k="query" label="Requête" align="left" sort={queries.sort} onSort={queries.toggle} />
+                  <SortTh k="clicks" label="Clics" sort={queries.sort} onSort={queries.toggle} />
+                  <SortTh k="impressions" label="Impr." sort={queries.sort} onSort={queries.toggle} />
+                  <SortTh k="ctr" label="CTR" sort={queries.sort} onSort={queries.toggle} />
+                  <SortTh k="position" label="Position" sort={queries.sort} onSort={queries.toggle} />
                   <th className="px-3 py-2" />
                 </tr>
               </thead>
               <tbody>
                 {data.queries.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
+                    <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
                       Aucune requête sur cette période
                     </td>
                   </tr>
                 )}
-                {data.queries.map((q) => (
+                {queries.sorted.map((q) => (
                   <tr key={q.query} className="border-b last:border-0">
                     <td className="px-3 py-1.5">{q.query}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{fmtInt(q.clicks)}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{fmtInt(q.impressions)}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtPct(q.ctr)}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{fmtPos(q.position)}</td>
                     <td className="px-3 py-1.5 text-right">
                       {trackedSet.has(canonical(q.query)) ? (
@@ -147,14 +165,15 @@ export function GscPanel({ days, onSetup }: { days: number; onSetup: () => void 
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
                 <tr className="border-b">
-                  <th className="px-3 py-2 text-left font-medium">Page</th>
-                  <th className="px-3 py-2 text-right font-medium">Clics</th>
-                  <th className="px-3 py-2 text-right font-medium">Impr.</th>
-                  <th className="px-3 py-2 text-right font-medium">Position</th>
+                  <SortTh k="page" label="Page" align="left" sort={pages.sort} onSort={pages.toggle} />
+                  <SortTh k="clicks" label="Clics" sort={pages.sort} onSort={pages.toggle} />
+                  <SortTh k="impressions" label="Impr." sort={pages.sort} onSort={pages.toggle} />
+                  <SortTh k="ctr" label="CTR" sort={pages.sort} onSort={pages.toggle} />
+                  <SortTh k="position" label="Position" sort={pages.sort} onSort={pages.toggle} />
                 </tr>
               </thead>
               <tbody>
-                {data.pages.map((pg) => (
+                {pages.sorted.map((pg) => (
                   <tr key={pg.page} className="border-b last:border-0">
                     <td className="max-w-[280px] truncate px-3 py-1.5">
                       <a href={pg.page} target="_blank" rel="noreferrer" className="hover:underline" title={pg.page}>
@@ -163,6 +182,7 @@ export function GscPanel({ days, onSetup }: { days: number; onSetup: () => void 
                     </td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{fmtInt(pg.clicks)}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{fmtInt(pg.impressions)}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtPct(pg.ctr)}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{fmtPos(pg.position)}</td>
                   </tr>
                 ))}

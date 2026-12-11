@@ -77,7 +77,7 @@ Bucket `media`, public read. RLS autorise les authentifiés à INSERT/UPDATE/DEL
 - API à activer dans le projet : Search Console API, Google Analytics Data API, **Google Analytics Admin API** (listes des propriétés GA4).
 - On a d'abord essayé un compte de service : Search Console et GA4 refusaient son e-mail (« ne correspond à aucun compte Google »). Abandonné.
 - GA4 du site = la nôtre (`G-DHHWE8LZ37`) ; celle du client vit dans son conteneur GTM. GA4 ne compte que les visiteurs ayant accepté les cookies (tarteaucitron).
-- Schéma : `supabase-seo.sql` (v1 mots-clés, v2 colonnes éditoriales, v3 comptes Google + réglages ; RLS activée sans policy : accès uniquement via les routes, en service_role).
+- Schéma : `supabase-seo.sql` (v1 mots-clés, v2 colonnes éditoriales, v3 comptes Google + réglages, v4 page qui se positionne ; RLS activée sans policy : accès uniquement via les routes, en service_role).
 
 ## Coolify webhook
 

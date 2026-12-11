@@ -126,3 +126,17 @@ comment on table public.seo_settings is
 
 alter table public.seo_google_accounts enable row level security;
 alter table public.seo_settings enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- v4 : page qui se positionne sur chaque mot-clé (calculée à la synchro, sur
+-- les 90 derniers jours) pour la comparer à la page visée. Rejouable.
+-- ---------------------------------------------------------------------------
+
+alter table public.seo_keywords
+  add column if not exists top_page              text,              -- URL que Google affiche le plus
+  add column if not exists top_page_clicks       integer,
+  add column if not exists top_page_impressions  integer,
+  add column if not exists top_page_position     double precision,
+  -- Nombre de pages du site qui ressortent sur ce mot-clé (> 1 = risque de
+  -- cannibalisation : deux contenus se concurrencent).
+  add column if not exists ranking_pages         integer;

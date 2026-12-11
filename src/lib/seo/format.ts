@@ -56,6 +56,26 @@ export function shortPath(url: string): string {
   }
 }
 
+// Chemin comparable d'une page : URL complète ou chemin seul, avec ou sans
+// « / » final (« /comprendre-le-non-cote » = « https://www…/comprendre-le-non-cote/ »).
+export function pagePath(urlOrPath: string): string {
+  let path = urlOrPath.trim();
+  try {
+    path = new URL(path, "https://x.invalid").pathname;
+  } catch {
+    // on garde la saisie
+  }
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // encodage invalide : on garde tel quel
+  }
+  if (!path.startsWith("/")) path = `/${path}`;
+  return path.length > 1 ? path.replace(/\/+$/, "").toLowerCase() : "/";
+}
+
+export const samePage = (a: string, b: string) => pagePath(a) === pagePath(b);
+
 export const PERIOD_OPTIONS = [
   { days: 7, label: "7 jours" },
   { days: 28, label: "28 jours" },

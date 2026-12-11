@@ -57,7 +57,11 @@ export function ImportDialog({
     const overlaps = [...groups.values()].filter((s) => s.size > 1).map((s) => [...s]);
     const themes = new Map<string, number>();
     for (const r of rows) themes.set(r.theme ?? "Sans thème", (themes.get(r.theme ?? "Sans thème") ?? 0) + 1);
+    const targets = rows.filter((r) => r.target_url).length;
+    const hasTargetColumn = rows.some((r) => "target_url" in r);
     return {
+      targets,
+      hasTargetColumn,
       unique: unique.size,
       created,
       updated: unique.size - created,
@@ -109,7 +113,7 @@ export function ImportDialog({
           <DialogTitle>Importer un tableau de mots-clés</DialogTitle>
           <DialogDescription>
             Fichier CSV avec au moins une colonne «{" "}Mot-clé{" "}». Colonnes reconnues en plus{" "}: Section,
-            Thème, Popularité, Variante de, Attention, Mot-clé de départ, Volume mensuel, CPC, Concurrence, Remarque.
+            Thème, Popularité, Variante de, Attention, Mot-clé de départ, Volume mensuel, CPC, Concurrence, Remarque, Page visée.
             Réimporter met à jour ces colonnes sans toucher à l&apos;historique.
           </DialogDescription>
         </DialogHeader>
@@ -138,6 +142,13 @@ export function ImportDialog({
                 <p className="text-xs text-muted-foreground">thèmes</p>
               </div>
             </div>
+
+            {preview.hasTargetColumn && (
+              <p className="text-xs text-muted-foreground">
+                Colonne «{"\u00a0"}Page visée{"\u00a0"}» détectée{"\u00a0"}: {preview.targets} mot(s)-clé(s) avec une page. Elle remplace les pages
+                visées déjà saisies.
+              </p>
+            )}
 
             {preview.duplicates > 0 && (
               <p className="text-xs text-muted-foreground">

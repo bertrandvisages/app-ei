@@ -13,6 +13,9 @@ export type ImportRow = {
   cpc: number | null;
   competition: number | null;
   remark: string | null;
+  // Présent uniquement si le fichier a une colonne « Page visée » : sinon
+  // l'import ne touche pas aux pages visées déjà saisies.
+  target_url?: string | null;
 };
 
 // Excel FR enregistre souvent en Windows-1252 : on tente l'UTF-8 strict
@@ -86,6 +89,7 @@ const COLUMNS: [keyof ImportRow, (h: string) => boolean][] = [
   ["cpc", (h) => h.startsWith("cpc")],
   ["competition", (h) => h.startsWith("concurrence")],
   ["remark", (h) => h.startsWith("remarque") || h.startsWith("note")],
+  ["target_url", (h) => h.startsWith("page") || h.startsWith("url") || h.includes("cible")],
 ];
 
 function text(v: string | undefined): string | null {
@@ -127,6 +131,7 @@ export function rowsFromCsv(text_: string): { rows: ImportRow[]; error?: string 
       cpc: num(get(r, "cpc")),
       competition: num(get(r, "competition")),
       remark: text(get(r, "remark")),
+      ...(index.target_url !== undefined ? { target_url: text(get(r, "target_url")) } : {}),
     }))
     .filter((r) => r.label);
   return { rows };
