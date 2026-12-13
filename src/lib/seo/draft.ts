@@ -121,6 +121,28 @@ function sanitize(html: string): string {
     .trim();
 }
 
+// ------------------------------------------------------------------ liens
+
+const normUrl = (u: string) => u.trim().replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+
+// Liens du brief pas encore placés dans les parties déjà rédigées.
+function unusedLinks(brief: Brief, html: string) {
+  const used = new Set([...html.matchAll(/<a href="([^"]+)"/g)].map((m) => normUrl(m[1])));
+  return brief.internal_links.filter((l) => !used.has(normUrl(l.url)));
+}
+
+// Un même lien une seule fois dans l'article : les suivants deviennent du
+// texte simple (l'ancre est conservée).
+export function dedupeLinks(html: string): string {
+  const seen = new Set<string>();
+  return html.replace(/<a href="([^"]+)">([\s\S]*?)<\/a>/g, (whole, href: string, text: string) => {
+    const key = normUrl(href);
+    if (seen.has(key)) return text;
+    seen.add(key);
+    return whole;
+  });
+}
+
 // ------------------------------------------------------------------ Gemini
 
 const SECTION_SCHEMA = {
@@ -151,8 +173,9 @@ function sectionPrompt(ctx: {
   stillNeeded: { expression: string; need: number }[];
   written: string[];
   caution: string | null;
+  usedHtml: string;
 }): string {
-  const { brief, guide, kind, index, words, stillNeeded, written, caution } = ctx;
+  const { brief, guide, kind, index, words, stillNeeded, written, caution, usedHtml } = ctx;
   const ref = brief.decision?.action === "completer" ? brief.decision.page : null;
   const focus = (ref && brief.focus_keyword?.trim()) || brief.keyword;
   const sec = kind === "section" ? brief.outline[index] : null;
@@ -194,7 +217,7 @@ Termes à intégrer NATURELLEMENT, seulement ceux qui ont leur place dans CETTE 
 ${termsBlock(stillNeeded.slice(0, 40))}
 ${guide.avoid.length ? `Termes à ne pas employer : ${guide.avoid.slice(0, 20).join(", ")}\n` : ""}
 Liens internes : si un de ces liens a naturellement sa place dans CETTE partie, insère-le une seule fois avec <a href="URL">ancre</a> (chaque lien une seule fois dans tout l'article) :
-${brief.internal_links.map((l) => `- ${l.url} (ancre conseillée : ${l.anchor})`).join("\n") || "(aucun)"}
+${unusedLinks(brief, written.length ? usedHtml : "").map((l) => `- ${l.url} (ancre conseillée : ${l.anchor})`).join("\n") || "(aucun : tous les liens sont déjà placés, n'en ajoute pas)"}
 
 Format de sortie (JSON) :
 - html : uniquement des balises <p>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table> (pas de <h1>, pas de <h2>, pas de Markdown).
@@ -413,6 +436,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
           words: s.words,
           stillNeeded: needed(assemble(parts), terms),
           written: parts.map((p) => p.h2 ?? "introduction"),
+          usedHtml: assemble(parts),
           caution: kw.caution,
         }),
         SECTION_SCHEMA,
@@ -424,7 +448,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
 
     // 4. Score
     await update(admin, draftId, { status: "scoring", step: "Calcul du score d'optimisation (moins d'une minute)" });
-    let html = typoHtml(assemble(parts));
+    let html = typoHtml(dedupeLinks(assemble(parts)));
     let score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
     let cov = coverage(html, terms);
 
@@ -449,7 +473,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
           verify.push(...(out.verify ?? []));
         }
       }
-      html = typoHtml(assemble(parts));
+      html = typoHtml(dedupeLinks(assemble(parts)));
       await update(admin, draftId, { status: "scoring", step: "Nouveau calcul du score (moins d'une minute)" });
       score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
       cov = coverage(html, terms);
