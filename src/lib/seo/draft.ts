@@ -17,11 +17,13 @@ import { splitAlternatives } from "@/lib/seo/match";
 import { GEMINI_PRO, geminiJson } from "@/lib/seo/gemini";
 import { typo, typoHtml } from "@/lib/seo/typo";
 import { publicError } from "@/lib/seo/public-error";
-import { createGuide, scoreContent, waitGuide, type GuideSummary, type GuideTerm } from "@/lib/seo/serpmantics";
+import { createGuide, readGuide, scoreContent, serpmanticsConfigured, waitGuide, type GuideSummary, type GuideTerm } from "@/lib/seo/serpmantics";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
 export const TARGET_SCORE = 75;
+// Au-delà, le texte en fait trop (répétitions) : on allège.
+export const MAX_SCORE = 100;
 const GUIDE_REUSE_DAYS = 90;
 // Au-delà, un brouillon « en cours » est considéré comme interrompu
 // (redémarrage du serveur pendant la rédaction).
@@ -96,7 +98,9 @@ export function coverage(html: string, terms: GuideTerm[]): Coverage {
     const count = countTerm(text, t.expression);
     if (count >= t.from) covered++;
     else missing.push({ expression: t.expression, count, from: t.from });
-    if (t.to > 0 && count > Math.ceil(t.to * 1.5)) excess.push({ expression: t.expression, count, to: t.to });
+    // Sur-optimisation : nettement au-delà de ce que font les pages les mieux
+    // classées (borne haute + 30 %, et au moins 2 de plus).
+    if (t.to > 0 && count > Math.max(t.to + 2, Math.ceil(t.to * 1.3))) excess.push({ expression: t.expression, count, to: t.to });
   }
   return { total: terms.length, covered, missing, excess };
 }
@@ -207,7 +211,7 @@ ${plan}
 
 Parties déjà écrites : ${written.length ? written.join(" | ") : "aucune"} (ne répète pas ce qu'elles disent).
 
-Plans des articles concurrents les mieux classés (pour ne rien oublier, ne pas copier) :
+${guide.questions?.length ? `Questions que Google affiche sur ce sujet (réponds clairement à celles qui relèvent de CETTE partie, sans les recopier en titre) :\n${guide.questions.map((q) => `- ${q}`).join("\n")}\n\n` : ""}Plans des articles concurrents les mieux classés (pour ne rien oublier, ne pas copier) :
 ${competitors || "(indisponible)"}
 
 TÂCHE : ${task}
@@ -223,6 +227,20 @@ Format de sortie (JSON) :
 - html : uniquement des balises <p>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table> (pas de <h1>, pas de <h2>, pas de Markdown).
 - verify : chaque affirmation chiffrée ou réglementaire précise de cette partie (taux, plafond, durée de détention, montant, date, article de loi) que l'éditeur doit vérifier avant publication, formulée brièvement. Liste vide s'il n'y en a pas.
 Si un chiffre précis est incertain, préfère une formulation prudente (« de l'ordre de », « selon la réglementation en vigueur ») plutôt que d'inventer.`;
+}
+
+function trimPrompt(brief: Brief, sectionHtml: string, excess: Coverage["excess"]): string {
+  return `${STYLE}
+
+Voici une partie d'un article sur « ${brief.focus_keyword?.trim() || brief.keyword} » (HTML). L'article est SUR-OPTIMISÉ : certains termes reviennent trop souvent, ce qui alourdit la lecture et peut être pénalisé par Google. Réécris cette partie en remplaçant une partie des répétitions des termes ci-dessous par des pronoms, des synonymes ou des tournures équivalentes, sans perdre d'information. Garde la structure, les liens <a> et une longueur proche.
+
+Termes trop répétés dans l'ensemble de l'article (nombre actuel → maximum conseillé pour TOUT l'article) :
+${excess.map((e) => `- ${e.expression} : ${e.count} → ${e.to}`).join("\n")}
+
+Partie à réécrire :
+${sectionHtml}
+
+Format de sortie (JSON) : html (balises autorisées : <p>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table>), verify (liste vide sauf nouvelle affirmation chiffrée).`;
 }
 
 function optimizePrompt(brief: Brief, sectionHtml: string, needed: { expression: string; need: number }[], avoid: string[]): string {
@@ -279,6 +297,18 @@ export async function latestGuide(admin: Admin, keywordId: string, subject?: str
     .limit(5);
   const guides = (data ?? []).map((r) => r.guide as GuideSummary);
   return guides.find((g) => g.checked && (!subject || sameQuery(g, subject))) ?? null;
+}
+
+// Guides enregistrés avant l'ajout des questions Google : on les relit
+// (lecture gratuite) pour récupérer ces questions.
+export async function ensureQuestions(guide: GuideSummary | null): Promise<GuideSummary | null> {
+  if (!guide || guide.questions || !serpmanticsConfigured()) return guide;
+  try {
+    const fresh = await readGuide(guide.id);
+    return fresh ? { ...guide, questions: fresh.questions ?? [] } : guide;
+  } catch {
+    return guide;
+  }
 }
 
 // Contrôle de pertinence : sur un mot-clé ambigu (« fip » = la radio), les
@@ -344,7 +374,7 @@ async function analyse(admin: Admin, draftId: string, query: string, label: stri
 }
 
 export async function loadGuide(admin: Admin, draftId: string, kw: SeoKeyword, subject: string): Promise<GuideSummary> {
-  const reuse = await latestGuide(admin, kw.id, subject);
+  const reuse = await ensureQuestions(await latestGuide(admin, kw.id, subject));
   if (reuse) {
     await update(admin, draftId, { status: "guide", step: "Analyse récente des pages concurrentes réutilisée", guide_id: reuse.id, guide: reuse });
     return reuse;
@@ -392,7 +422,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
     if (!brief?.outline?.length) {
       await update(admin, draftId, { status: "writing", step: "Préparation du plan (moins d'une minute)" });
       const setup = await loadSeoSetup(admin);
-      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, await latestGuide(admin, kw.id));
+      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, await ensureQuestions(await latestGuide(admin, kw.id)));
       await admin.from("seo_keywords").update({ brief, brief_at: brief.generated_at }).eq("id", kw.id);
     }
 
@@ -453,7 +483,9 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
     let cov = coverage(html, terms);
 
     // 5. Optimisation (une passe) si le score ou la couverture est insuffisant
-    if ((score != null && score < TARGET_SCORE) || cov.missing.length > cov.total * 0.25) {
+    // (seulement sous l'objectif : au-dessus, ajouter des termes mène à la
+    // sur-optimisation)
+    if (score == null ? cov.missing.length > cov.total * 0.25 : score < TARGET_SCORE) {
       for (let i = 0; i < parts.length; i++) {
         const need = needed(assemble(parts), terms);
         if (!need.length) break;
@@ -477,6 +509,41 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
       await update(admin, draftId, { status: "scoring", step: "Nouveau calcul du score (moins d'une minute)" });
       score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
       cov = coverage(html, terms);
+    }
+
+    // 6. Garde-fou sur-optimisation : score au-delà de 100 ou termes nettement
+    //    plus répétés que chez les concurrents → une passe d'allègement.
+    if ((score != null && score > MAX_SCORE) || cov.excess.length > 0) {
+      // Score > 100 sans terme franchement excessif : on vise ceux qui
+      // dépassent simplement la borne haute des concurrents.
+      const text = norm(plainText(html));
+      const excess = cov.excess.length
+        ? cov.excess
+        : terms
+            .map((t) => ({ expression: t.expression, count: countTerm(text, t.expression), to: t.to }))
+            .filter((e) => e.to > 0 && e.count > e.to);
+      if (excess.length) {
+        for (let i = 0; i < parts.length; i++) {
+          const local = norm(plainText(parts[i].html));
+          const here = excess.filter((e) => countTerm(local, e.expression) > 0);
+          if (!here.length) continue;
+          await update(admin, draftId, {
+            status: "optimizing",
+            step: typo(`Allègement des répétitions ${i + 1}/${parts.length} (encore ${remaining(parts.length - i)})`),
+          });
+          const out = await geminiJson<SectionOut>(trimPrompt(brief, parts[i].html, here), SECTION_SCHEMA, {
+            model: GEMINI_PRO,
+            temperature: 0.3,
+            thinkingBudget: 1024,
+          });
+          const next = sanitize(out.html ?? "");
+          if (wordCount(next) >= wordCount(parts[i].html) * 0.8) parts[i] = { ...parts[i], html: next };
+        }
+        html = typoHtml(dedupeLinks(assemble(parts)));
+        await update(admin, draftId, { status: "scoring", step: "Nouveau calcul du score (moins d'une minute)" });
+        score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
+        cov = coverage(html, terms);
+      }
     }
 
     await update(admin, draftId, {

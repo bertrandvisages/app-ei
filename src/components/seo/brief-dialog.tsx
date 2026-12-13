@@ -325,6 +325,16 @@ function BriefView({ brief: b }: { brief: Brief }) {
             ? `Champ sémantique des pages les mieux classées${NB}: ${b.data.semantic_terms} termes pris en compte.`
             : `Champ sémantique des concurrents non encore disponible${NB}: il sera intégré au prochain brief, après une première rédaction.`}
         </p>
+        {b.data.google_questions && b.data.google_questions.length > 0 && (
+          <div className="text-xs text-muted-foreground">
+            <p>Questions que Google affiche sur cette recherche{NB}:</p>
+            <ul className="list-disc pl-5">
+              {b.data.google_questions.map((q) => (
+                <li key={q}>{q}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {b.data.related_keywords.length > 0 && (
           <p className="text-xs text-muted-foreground">
             Mots-clés liés dans votre tableau{NB}: {b.data.related_keywords.join(", ")}

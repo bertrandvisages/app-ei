@@ -12,6 +12,7 @@ import type { DraftRow } from "@/lib/seo/draft";
 const NB = " ";
 const RUNNING = ["queued", "guide", "writing", "scoring", "optimizing"];
 const TARGET = 75;
+const MAX = 100;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -130,7 +131,11 @@ export function DraftPanel({ keywordId, brief }: { keywordId: string; brief: Bri
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-md border bg-background px-2 py-1.5">
               <p className="text-xs text-muted-foreground">Score d&apos;optimisation</p>
-              <p className={`text-lg font-semibold tabular-nums ${score != null && score >= TARGET ? "text-emerald-700" : "text-amber-800"}`}>
+              <p
+                className={`text-lg font-semibold tabular-nums ${
+                  score != null && score >= TARGET && score <= MAX ? "text-emerald-700" : "text-amber-800"
+                }`}
+              >
                 {score != null ? Math.round(score) : "–"}
                 <span className="text-xs font-normal text-muted-foreground">/100 (objectif {TARGET})</span>
               </p>
@@ -151,6 +156,16 @@ export function DraftPanel({ keywordId, brief }: { keywordId: string; brief: Bri
               </p>
             </div>
           </div>
+
+          {((score != null && score > MAX) || (cov && cov.excess.length > 0)) && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              <p className="font-medium">Texte sur-optimisé{score != null && score > MAX ? ` (score ${Math.round(score)}, au-delà de ${MAX})` : ""}</p>
+              <p className="text-xs">
+                Certains termes reviennent plus souvent que sur les pages les mieux classées. Remplacez quelques répétitions
+                par des pronoms ou des synonymes{cov && cov.excess.length > 0 ? `${NB}: ${cov.excess.map((e) => `${e.expression} (${e.count}, conseillé ${e.to} au plus)`).join(", ")}` : "."}
+              </p>
+            </div>
+          )}
 
           {draft.verify && draft.verify.length > 0 && (
             <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
