@@ -14,7 +14,7 @@ import { loadSeoSetup } from "@/lib/seo/google";
 import { KEYWORD_COLUMNS, type SeoKeyword } from "@/lib/seo/keywords";
 import { generateBrief, targetWords, withLength, type Brief } from "@/lib/seo/brief";
 import { splitAlternatives } from "@/lib/seo/match";
-import { GEMINI_PRO, geminiJson } from "@/lib/seo/gemini";
+import { GEMINI_FLASH, GEMINI_PRO, geminiGrounded, geminiJson, type WebSource } from "@/lib/seo/gemini";
 import { typo, typoHtml } from "@/lib/seo/typo";
 import { publicError } from "@/lib/seo/public-error";
 import { createGuide, readGuide, scoreContent, serpmanticsConfigured, waitGuide, type GuideSummary, type GuideTerm } from "@/lib/seo/serpmantics";
@@ -36,6 +36,13 @@ export type Coverage = {
   excess: { expression: string; count: number; to: number }[];
 };
 
+export type FactCheck = {
+  claim: string;
+  verdict: "confirme" | "corrige" | "incertain";
+  correction?: string;
+  sources: WebSource[];
+};
+
 export type DraftRow = {
   id: string;
   keyword_id: string;
@@ -48,7 +55,8 @@ export type DraftRow = {
   word_count: number | null;
   score: number | null;
   coverage: Coverage | null;
-  verify: string[] | null;
+  // Faits vérifiés sur le web (anciens brouillons : simples chaînes).
+  verify: (FactCheck | string)[] | null;
   error: string | null;
   created_at: string;
   updated_at: string;
@@ -255,6 +263,78 @@ Partie à réécrire :
 ${sectionHtml}
 
 Format de sortie (JSON) : html (mêmes balises autorisées : <p>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table>), verify (affirmations chiffrées ou réglementaires à vérifier, liste vide sinon).`;
+}
+
+// ------------------------------------------------------------------ faits
+
+const FACTS_SCHEMA = { type: "object", properties: { facts: { type: "array", items: { type: "string" } } }, required: ["facts"] };
+const FIX_SCHEMA = {
+  type: "object",
+  properties: { changed: { type: "boolean" }, html: { type: "string" } },
+  required: ["changed", "html"],
+};
+
+// Regroupe les affirmations signalées par la rédaction en faits uniques.
+async function uniqueFacts(claims: string[]): Promise<string[]> {
+  if (!claims.length) return [];
+  const out = await geminiJson<{ facts: string[] }>(
+    `Voici des affirmations chiffrées ou réglementaires relevées dans un article français sur l'investissement. Plusieurs disent la même chose. Regroupe-les en FAITS UNIQUES (12 au maximum, les plus importants d'abord), chacun formulé en une phrase précise et vérifiable, avec ses chiffres.
+
+${claims.map((c) => `- ${c}`).join("\n")}
+
+Réponds en JSON : facts (liste de phrases).`,
+    FACTS_SCHEMA,
+    { model: GEMINI_FLASH, temperature: 0, thinkingBudget: 512 }
+  );
+  return (out.facts ?? []).map((f) => f.trim()).filter(Boolean).slice(0, 12);
+}
+
+async function checkFact(fact: string): Promise<FactCheck> {
+  const today = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  try {
+    const { data, sources } = await geminiGrounded<{ verdict?: string; correction?: string }>(
+      `Tu es vérificateur pour un média financier français. Nous sommes le ${today}. Vérifie l'affirmation suivante pour la France, en cherchant sur le web et en privilégiant les sources officielles (impots.gouv.fr, bofip.impots.gouv.fr, service-public.fr, legifrance.gouv.fr, amf-france.org, economie.gouv.fr), dans leur version la plus récente.
+
+Affirmation : « ${fact} »
+
+Réponds UNIQUEMENT par un objet JSON :
+{"verdict": "confirme" | "faux" | "incertain", "correction": "si faux : l'affirmation corrigée en une phrase, sinon chaîne vide"}
+« confirme » seulement si une source fiable le dit explicitement ; « incertain » si les sources manquent, divergent ou datent.`
+    );
+    const verdict = data.verdict === "confirme" ? "confirme" : data.verdict === "faux" && data.correction?.trim() ? "corrige" : "incertain";
+    return { claim: fact, verdict, correction: verdict === "corrige" ? data.correction!.trim() : undefined, sources };
+  } catch (err) {
+    console.error("[seo/draft] vérification:", err);
+    return { claim: fact, verdict: "incertain", sources: [] };
+  }
+}
+
+// Applique les corrections dans les parties qui contiennent l'erreur.
+async function applyCorrections(parts: Part[], fixes: FactCheck[]): Promise<Part[]> {
+  const list = fixes.map((f) => `- Erroné : ${f.claim}\n  Correct : ${f.correction}`).join("\n");
+  const out: Part[] = [];
+  for (const p of parts) {
+    try {
+      const r = await geminiJson<{ changed: boolean; html: string }>(
+        `Voici une partie d'article (HTML) et une liste de corrections factuelles. Si la partie contient une des informations erronées, corrige-la avec l'information correcte en changeant le moins de mots possible (garde balises, liens et style). Sinon, renvoie changed = false.
+
+Corrections :
+${list}
+
+Partie :
+${p.html}
+
+Réponds en JSON : changed (booléen), html (la partie, corrigée ou identique).`,
+        FIX_SCHEMA,
+        { model: GEMINI_FLASH, temperature: 0, thinkingBudget: 512 }
+      );
+      const next = r.changed ? sanitize(r.html ?? "") : p.html;
+      out.push(r.changed && wordCount(next) >= wordCount(p.html) * 0.8 ? { ...p, html: next } : p);
+    } catch {
+      out.push(p);
+    }
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ tâche
@@ -546,6 +626,33 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
       }
     }
 
+    // 7. Vérification des faits sur le web, AVANT d'afficher le brouillon :
+    //    les erreurs sont corrigées dans le texte, seuls les points sans
+    //    source sûre restent à vérifier par l'éditeur.
+    let facts: FactCheck[] = [];
+    try {
+      await update(admin, draftId, { status: "scoring", step: "Vérification des chiffres et de la réglementation (1 à 2\u00a0min)" });
+      const unique = await uniqueFacts(verify.map((v) => v.trim()).filter(Boolean));
+      for (let i = 0; i < unique.length; i += 3) {
+        await update(admin, draftId, {
+          step: `Vérification des chiffres et de la réglementation ${Math.min(i + 3, unique.length)}/${unique.length}`,
+        });
+        facts.push(...(await Promise.all(unique.slice(i, i + 3).map(checkFact))));
+      }
+      const fixes = facts.filter((f) => f.verdict === "corrige");
+      if (fixes.length) {
+        await update(admin, draftId, { step: "Correction des erreurs trouvées (moins d'une minute)" });
+        const fixed = await applyCorrections(parts, fixes);
+        parts.splice(0, parts.length, ...fixed);
+        html = typoHtml(dedupeLinks(assemble(parts)));
+        score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
+        cov = coverage(html, terms);
+      }
+    } catch (err) {
+      console.error("[seo/draft] vérification des faits:", err);
+      facts = verify.map((v) => ({ claim: v, verdict: "incertain" as const, sources: [] }));
+    }
+
     await update(admin, draftId, {
       status: "done",
       step: null,
@@ -554,7 +661,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
       word_count: wordCount(html),
       score,
       coverage: cov,
-      verify: [...new Set(verify.map((v) => typo(v.trim())).filter(Boolean))],
+      verify: facts.map((f) => ({ ...f, claim: typo(f.claim), correction: f.correction ? typo(f.correction) : undefined })),
     });
   } catch (err) {
     console.error("[seo/draft] Erreur:", err);
