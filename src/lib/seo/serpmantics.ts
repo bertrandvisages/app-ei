@@ -79,6 +79,8 @@ export type GuideSummary = {
   checked?: boolean;
   // Termes retirés car hors sujet (pour l'affichage et le débogage).
   dropped?: string[];
+  // Requête demandée (la requête analysée peut avoir été précisée ensuite).
+  requested?: string;
 };
 
 type RawGuide = {
