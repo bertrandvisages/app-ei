@@ -152,3 +152,37 @@ alter table public.seo_keywords
   -- Termes collés depuis l'outil d'analyse sémantique (facultatif), réutilisés
   -- à chaque régénération.
   add column if not exists brief_terms  text;
+
+-- ---------------------------------------------------------------------------
+-- v6 : rédaction assistée. Un brouillon par lancement : guide SERPmantics
+-- (termes, longueur, plans concurrents), texte rédigé par Gemini partie par
+-- partie, score SERPmantics et couverture des termes. Jamais publié tel quel :
+-- l'éditeur le reprend dans un dossier. Rejouable.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.seo_drafts (
+  id           uuid primary key default gen_random_uuid(),
+  keyword_id   uuid not null references public.seo_keywords(id) on delete cascade,
+  -- queued → guide → writing → scoring → optimizing → done | error
+  status       text not null default 'queued',
+  step         text,                 -- étape en clair, pour l'écran
+  guide_id     text,                 -- guide SERPmantics (réutilisé 90 jours)
+  guide        jsonb,                -- extrait utile du guide
+  title        text,
+  content      text,                 -- HTML du brouillon
+  word_count   integer,
+  score        double precision,     -- score SERPmantics (objectif 75)
+  coverage     jsonb,                -- termes couverts / manquants
+  verify       jsonb,                -- points à vérifier (chiffres, fiscalité)
+  error        text,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  created_by   uuid references auth.users(id) on delete set null
+);
+
+create index if not exists seo_drafts_keyword_idx on public.seo_drafts (keyword_id, created_at desc);
+
+comment on table public.seo_drafts is
+  'Brouillons rédigés par le module SEO (SERPmantics + Gemini), à reprendre dans un dossier.';
+
+alter table public.seo_drafts enable row level security;
