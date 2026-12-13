@@ -74,6 +74,11 @@ export type GuideSummary = {
   add: GuideTerm[];
   avoid: string[];
   competitors: Competitor[];
+  // Contrôle de pertinence passé (termes et concurrents hors sujet retirés,
+  // cf. checkGuide dans draft.ts). Seuls les guides contrôlés sont utilisés.
+  checked?: boolean;
+  // Termes retirés car hors sujet (pour l'affichage et le débogage).
+  dropped?: string[];
 };
 
 type RawGuide = {
