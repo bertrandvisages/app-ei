@@ -84,3 +84,61 @@ async function callModel<T>(
     );
   }
 }
+
+// ------------------------------------------------------------------ recherche web
+
+export type WebSource = { url: string; title: string };
+
+type GroundedResp = Resp & {
+  candidates?: {
+    groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] };
+  }[];
+};
+
+// Appel avec l'outil « recherche Google » : Gemini consulte de vraies pages
+// avant de répondre et renvoie ses sources. La sortie JSON stricte n'est pas
+// compatible avec cet outil : on demande du JSON dans le texte et on l'extrait.
+export async function geminiGrounded<T>(prompt: string, model = GEMINI_FLASH): Promise<{ data: T; sources: WebSource[] }> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY non configurée côté serveur");
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: { temperature: 0 },
+      }),
+    });
+    if (res.ok || (res.status !== 429 && res.status !== 503)) break;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  if (!res || !res.ok) {
+    const text = res ? await res.text().catch(() => "") : "";
+    throw new Error(`Gemini ${res?.status ?? "?"} : ${text.slice(0, 200)}`);
+  }
+  const body = (await res.json()) as GroundedResp;
+  const cand = body.candidates?.[0];
+  const raw = (cand?.content?.parts ?? [])
+    .filter((p) => !p.thought && typeof p.text === "string")
+    .map((p) => p.text)
+    .join("");
+  const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+  let data: T;
+  try {
+    data = JSON.parse(json) as T;
+  } catch {
+    throw new Error("Réponse Gemini illisible (vérification).");
+  }
+  const seen = new Set<string>();
+  const sources: WebSource[] = [];
+  for (const c of cand?.groundingMetadata?.groundingChunks ?? []) {
+    const url = c.web?.uri;
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    sources.push({ url, title: c.web?.title ?? url });
+  }
+  return { data, sources: sources.slice(0, 3) };
+}

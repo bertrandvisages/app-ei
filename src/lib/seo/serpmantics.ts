@@ -79,6 +79,8 @@ export type GuideSummary = {
   checked?: boolean;
   // Termes retirés car hors sujet (pour l'affichage et le débogage).
   dropped?: string[];
+  // « Autres questions posées » affichées par Google sur la requête.
+  questions?: string[];
   // Requête demandée (la requête analysée peut avoir été précisée ensuite).
   requested?: string;
 };
@@ -93,6 +95,7 @@ type RawGuide = {
       add?: GuideTerm[];
       avoid?: { expression: string }[];
     };
+    serpQuestions?: { question?: string }[];
     topSERPResultsDetails?: {
       url: string;
       position: number;
@@ -122,6 +125,7 @@ export async function readGuide(id: string): Promise<GuideSummary | null> {
     headings: st.headings ?? { from: 0, to: 0 },
     add: (g.guide?.add ?? []).map((t) => ({ expression: t.expression, from: t.from, to: t.to })),
     avoid: (g.guide?.avoid ?? []).map((t) => t.expression),
+    questions: [...new Set((g.serpQuestions ?? []).map((q) => (q.question ?? "").trim()).filter(Boolean))].slice(0, 20),
     competitors: (g.topSERPResultsDetails ?? [])
       .sort((a, b) => a.position - b.position)
       .slice(0, 10)

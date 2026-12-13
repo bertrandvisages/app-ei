@@ -4,7 +4,7 @@ import { loadSeoSetup } from "@/lib/seo/google";
 import { KEYWORD_COLUMNS, requireAdmin, type SeoKeyword } from "@/lib/seo/keywords";
 import { generateBrief } from "@/lib/seo/brief";
 import { publicError } from "@/lib/seo/public-error";
-import { latestGuide } from "@/lib/seo/draft";
+import { ensureQuestions, latestGuide } from "@/lib/seo/draft";
 
 // Brief de contenu d'un mot-clé.
 //   GET  ?id=…               → dernier brief enregistré (ou null) + termes
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     if (!kw) return NextResponse.json({ error: "Mot-clé introuvable" }, { status: 404 });
 
     const setup = await loadSeoSetup(admin);
-    const brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw as unknown as SeoKeyword, await latestGuide(admin, body.id));
+    const brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw as unknown as SeoKeyword, await ensureQuestions(await latestGuide(admin, body.id)));
 
     const { error: saveError } = await admin
       .from("seo_keywords")

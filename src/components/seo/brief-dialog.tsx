@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fmtDateTime, fmtInt, fmtPos, shortPath } from "@/lib/seo/format";
+import { fmtInt, fmtPos, shortPath } from "@/lib/seo/format";
 import type { Brief } from "@/lib/seo/brief";
-import { briefToHtml, DOSSIER_PREFILL_KEY } from "@/lib/seo/brief-html";
 import { DraftPanel } from "@/components/seo/draft-panel";
 
 
@@ -45,11 +43,6 @@ const DECISION_LABEL: Record<Brief["decision"]["action"], string> = {
   completer: "Écrire un dossier complémentaire",
 };
 
-const DECISION_STYLE: Record<Brief["decision"]["action"], string> = {
-  creer: "border-emerald-300 bg-emerald-50 text-emerald-950",
-  enrichir: "border-amber-300 bg-amber-50 text-amber-950",
-  completer: "border-sky-300 bg-sky-50 text-sky-950",
-};
 
 function briefAsText(b: Brief): string {
   const lines = [
@@ -84,32 +77,52 @@ function briefAsText(b: Brief): string {
   return lines.join("\n");
 }
 
+// Phrase simple sur ce que va produire la rédaction.
+function DecisionLine({ b }: { b: Brief }) {
+  const d = b.decision;
+  if (d.action === "completer" && d.page) {
+    return (
+      <p className="text-sm">
+        Le site a déjà une page sur ce sujet (
+        <a href={d.page} target="_blank" rel="noreferrer" className="underline">
+          {shortPath(d.page)}
+        </a>
+        ). Le dossier traitera un angle voisin{b.focus_keyword ? <>, «{NB}{b.focus_keyword}{NB}»,</> : ""} et renverra vers elle.
+      </p>
+    );
+  }
+  if (d.action === "enrichir" && d.page) {
+    return (
+      <p className="text-sm">
+        Un contenu du site se positionne déjà (
+        <a href={d.page} target="_blank" rel="noreferrer" className="underline">
+          {shortPath(d.page)}
+        </a>
+        ){NB}: le texte rédigé sert de base pour l&apos;enrichir plutôt que pour publier un doublon.
+      </p>
+    );
+  }
+  return <p className="text-sm">Nouveau dossier sur ce sujet.</p>;
+}
+
 export function BriefDialog({ keywordId, label, onClose }: { keywordId: string; label: string; onClose: () => void }) {
-  const router = useRouter();
   const [brief, setBrief] = useState<Brief | null>(null);
-  const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/seo/brief?id=${keywordId}`)
-      .then(async (res) => {
-        const data = await res.json().catch(() => ({}));
-        if (cancelled) return;
-        if (!res.ok) setError(data.error ?? `Erreur ${res.status}`);
-        else {
-          setBrief(data.brief);
-        }
-      })
-      .catch(() => !cancelled && setError("Erreur réseau"))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
+  const loadBrief = useCallback(async () => {
+    const res = await fetch(`/api/seo/brief?id=${keywordId}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) setError(data.error ?? `Erreur ${res.status}`);
+    else setBrief(data.brief);
   }, [keywordId]);
 
-  const generate = async () => {
+  useEffect(() => {
+    const t = setTimeout(loadBrief, 0);
+    return () => clearTimeout(t);
+  }, [loadBrief]);
+
+  const regenerate = async () => {
     setGenerating(true);
     setError(null);
     try {
@@ -121,7 +134,7 @@ export function BriefDialog({ keywordId, label, onClose }: { keywordId: string; 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? `Erreur ${res.status}`);
       setBrief(data.brief);
-      toast.success("Brief prêt");
+      toast.success("Plan refait");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur");
     } finally {
@@ -133,87 +146,49 @@ export function BriefDialog({ keywordId, label, onClose }: { keywordId: string; 
     if (!brief) return;
     try {
       await navigator.clipboard.writeText(briefAsText(brief));
-      toast.success("Brief copié");
+      toast.success("Plan copié");
     } catch {
       toast.error("Copie impossible");
     }
-  };
-
-  const createDossier = () => {
-    if (!brief) return;
-    try {
-      sessionStorage.setItem(DOSSIER_PREFILL_KEY, JSON.stringify({
-          title: brief.title,
-          content: briefToHtml(brief),
-          seo_title: brief.seo_title,
-          seo_description: brief.meta_description,
-          excerpt: brief.excerpt,
-        }));
-    } catch {
-      toast.error("Impossible de préparer le dossier");
-      return;
-    }
-    router.push("/dashboard/dossiers");
   };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Brief{NB}: {label}</DialogTitle>
-          <DialogDescription>
-            {brief
-              ? `Généré le ${fmtDateTime(brief.generated_at)}, à partir de Search Console, du tableau de mots-clés et des pages du site.`
-              : "Ce qu'il faut écrire pour se positionner sur ce mot-clé, préparé à partir de Search Console, du tableau de mots-clés et des pages du site."}
-          </DialogDescription>
+          <DialogTitle>{label}</DialogTitle>
+          <DialogDescription>Un dossier rédigé et vérifié pour ce mot-clé, prêt à relire.</DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={generate} disabled={generating || loading}>
-            {generating ? "Préparation… (30 s environ)" : brief ? "Régénérer" : "Générer le brief"}
-          </Button>
-          {brief && (
-            <>
-              <Button variant="outline" onClick={copy}>
-                Copier le brief
-              </Button>
-              <Button variant="outline" onClick={createDossier}>
-                Créer le dossier à partir du brief
-              </Button>
-            </>
-          )}
-        </div>
-
+        {brief && <DecisionLine b={brief} />}
         {error && <p className="text-sm text-red-700">{error}</p>}
-        {loading && <p className="py-6 text-center text-sm text-muted-foreground">Chargement…</p>}
 
-        {brief && <DraftPanel keywordId={keywordId} brief={brief} />}
+        <DraftPanel keywordId={keywordId} brief={brief} onFinished={loadBrief} />
 
-        {brief && <BriefView brief={brief} />}
+        {brief && (
+          <details className="rounded-lg border px-4 py-2">
+            <summary className="cursor-pointer text-sm text-muted-foreground">Voir le plan et les consignes</summary>
+            <div className="mt-3 space-y-4">
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={copy}>
+                  Copier le plan
+                </Button>
+                <Button size="sm" variant="outline" onClick={regenerate} disabled={generating}>
+                  {generating ? "Préparation… (30 s)" : "Refaire le plan"}
+                </Button>
+              </div>
+              <BriefView brief={brief} />
+            </div>
+          </details>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
 function BriefView({ brief: b }: { brief: Brief }) {
-  const d = b.decision;
   return (
     <div className="space-y-6">
-      <div className={`rounded-lg border px-3 py-2 text-sm ${DECISION_STYLE[d.action]}`}>
-        <p className="font-medium">{DECISION_LABEL[d.action]}</p>
-        <p>{d.reason}</p>
-        {d.action === "completer" && b.focus_keyword && (
-          <p className="mt-1">
-            Requête visée par le dossier{NB}: <strong>{b.focus_keyword}</strong>
-          </p>
-        )}
-        {d.page && (
-          <a href={d.page} target="_blank" rel="noreferrer" className="underline">
-            {d.action === "completer" ? "Voir la page de référence" : "Ouvrir"} {shortPath(d.page)}
-          </a>
-        )}
-      </div>
-
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         {[
           ["Ce que cherche l'internaute", b.intent],
@@ -325,6 +300,16 @@ function BriefView({ brief: b }: { brief: Brief }) {
             ? `Champ sémantique des pages les mieux classées${NB}: ${b.data.semantic_terms} termes pris en compte.`
             : `Champ sémantique des concurrents non encore disponible${NB}: il sera intégré au prochain brief, après une première rédaction.`}
         </p>
+        {b.data.google_questions && b.data.google_questions.length > 0 && (
+          <div className="text-xs text-muted-foreground">
+            <p>Questions que Google affiche sur cette recherche{NB}:</p>
+            <ul className="list-disc pl-5">
+              {b.data.google_questions.map((q) => (
+                <li key={q}>{q}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {b.data.related_keywords.length > 0 && (
           <p className="text-xs text-muted-foreground">
             Mots-clés liés dans votre tableau{NB}: {b.data.related_keywords.join(", ")}

@@ -14,14 +14,16 @@ import { loadSeoSetup } from "@/lib/seo/google";
 import { KEYWORD_COLUMNS, type SeoKeyword } from "@/lib/seo/keywords";
 import { generateBrief, targetWords, withLength, type Brief } from "@/lib/seo/brief";
 import { splitAlternatives } from "@/lib/seo/match";
-import { GEMINI_PRO, geminiJson } from "@/lib/seo/gemini";
+import { GEMINI_FLASH, GEMINI_PRO, geminiGrounded, geminiJson, type WebSource } from "@/lib/seo/gemini";
 import { typo, typoHtml } from "@/lib/seo/typo";
 import { publicError } from "@/lib/seo/public-error";
-import { createGuide, scoreContent, waitGuide, type GuideSummary, type GuideTerm } from "@/lib/seo/serpmantics";
+import { createGuide, readGuide, scoreContent, serpmanticsConfigured, waitGuide, type GuideSummary, type GuideTerm } from "@/lib/seo/serpmantics";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
 export const TARGET_SCORE = 75;
+// Au-delà, le texte en fait trop (répétitions) : on allège.
+export const MAX_SCORE = 100;
 const GUIDE_REUSE_DAYS = 90;
 // Au-delà, un brouillon « en cours » est considéré comme interrompu
 // (redémarrage du serveur pendant la rédaction).
@@ -32,6 +34,13 @@ export type Coverage = {
   covered: number;
   missing: { expression: string; count: number; from: number }[];
   excess: { expression: string; count: number; to: number }[];
+};
+
+export type FactCheck = {
+  claim: string;
+  verdict: "confirme" | "corrige" | "incertain";
+  correction?: string;
+  sources: WebSource[];
 };
 
 export type DraftRow = {
@@ -46,7 +55,8 @@ export type DraftRow = {
   word_count: number | null;
   score: number | null;
   coverage: Coverage | null;
-  verify: string[] | null;
+  // Faits vérifiés sur le web (anciens brouillons : simples chaînes).
+  verify: (FactCheck | string)[] | null;
   error: string | null;
   created_at: string;
   updated_at: string;
@@ -96,7 +106,9 @@ export function coverage(html: string, terms: GuideTerm[]): Coverage {
     const count = countTerm(text, t.expression);
     if (count >= t.from) covered++;
     else missing.push({ expression: t.expression, count, from: t.from });
-    if (t.to > 0 && count > Math.ceil(t.to * 1.5)) excess.push({ expression: t.expression, count, to: t.to });
+    // Sur-optimisation : nettement au-delà de ce que font les pages les mieux
+    // classées (borne haute + 30 %, et au moins 2 de plus).
+    if (t.to > 0 && count > Math.max(t.to + 2, Math.ceil(t.to * 1.3))) excess.push({ expression: t.expression, count, to: t.to });
   }
   return { total: terms.length, covered, missing, excess };
 }
@@ -119,6 +131,28 @@ function sanitize(html: string): string {
       return `<${slash}${t}>`;
     })
     .trim();
+}
+
+// ------------------------------------------------------------------ liens
+
+const normUrl = (u: string) => u.trim().replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+
+// Liens du brief pas encore placés dans les parties déjà rédigées.
+function unusedLinks(brief: Brief, html: string) {
+  const used = new Set([...html.matchAll(/<a href="([^"]+)"/g)].map((m) => normUrl(m[1])));
+  return brief.internal_links.filter((l) => !used.has(normUrl(l.url)));
+}
+
+// Un même lien une seule fois dans l'article : les suivants deviennent du
+// texte simple (l'ancre est conservée).
+export function dedupeLinks(html: string): string {
+  const seen = new Set<string>();
+  return html.replace(/<a href="([^"]+)">([\s\S]*?)<\/a>/g, (whole, href: string, text: string) => {
+    const key = normUrl(href);
+    if (seen.has(key)) return text;
+    seen.add(key);
+    return whole;
+  });
 }
 
 // ------------------------------------------------------------------ Gemini
@@ -151,8 +185,9 @@ function sectionPrompt(ctx: {
   stillNeeded: { expression: string; need: number }[];
   written: string[];
   caution: string | null;
+  usedHtml: string;
 }): string {
-  const { brief, guide, kind, index, words, stillNeeded, written, caution } = ctx;
+  const { brief, guide, kind, index, words, stillNeeded, written, caution, usedHtml } = ctx;
   const ref = brief.decision?.action === "completer" ? brief.decision.page : null;
   const focus = (ref && brief.focus_keyword?.trim()) || brief.keyword;
   const sec = kind === "section" ? brief.outline[index] : null;
@@ -184,7 +219,7 @@ ${plan}
 
 Parties déjà écrites : ${written.length ? written.join(" | ") : "aucune"} (ne répète pas ce qu'elles disent).
 
-Plans des articles concurrents les mieux classés (pour ne rien oublier, ne pas copier) :
+${guide.questions?.length ? `Questions que Google affiche sur ce sujet (réponds clairement à celles qui relèvent de CETTE partie, sans les recopier en titre) :\n${guide.questions.map((q) => `- ${q}`).join("\n")}\n\n` : ""}Plans des articles concurrents les mieux classés (pour ne rien oublier, ne pas copier) :
 ${competitors || "(indisponible)"}
 
 TÂCHE : ${task}
@@ -194,12 +229,26 @@ Termes à intégrer NATURELLEMENT, seulement ceux qui ont leur place dans CETTE 
 ${termsBlock(stillNeeded.slice(0, 40))}
 ${guide.avoid.length ? `Termes à ne pas employer : ${guide.avoid.slice(0, 20).join(", ")}\n` : ""}
 Liens internes : si un de ces liens a naturellement sa place dans CETTE partie, insère-le une seule fois avec <a href="URL">ancre</a> (chaque lien une seule fois dans tout l'article) :
-${brief.internal_links.map((l) => `- ${l.url} (ancre conseillée : ${l.anchor})`).join("\n") || "(aucun)"}
+${unusedLinks(brief, written.length ? usedHtml : "").map((l) => `- ${l.url} (ancre conseillée : ${l.anchor})`).join("\n") || "(aucun : tous les liens sont déjà placés, n'en ajoute pas)"}
 
 Format de sortie (JSON) :
 - html : uniquement des balises <p>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table> (pas de <h1>, pas de <h2>, pas de Markdown).
 - verify : chaque affirmation chiffrée ou réglementaire précise de cette partie (taux, plafond, durée de détention, montant, date, article de loi) que l'éditeur doit vérifier avant publication, formulée brièvement. Liste vide s'il n'y en a pas.
 Si un chiffre précis est incertain, préfère une formulation prudente (« de l'ordre de », « selon la réglementation en vigueur ») plutôt que d'inventer.`;
+}
+
+function trimPrompt(brief: Brief, sectionHtml: string, excess: Coverage["excess"]): string {
+  return `${STYLE}
+
+Voici une partie d'un article sur « ${brief.focus_keyword?.trim() || brief.keyword} » (HTML). L'article est SUR-OPTIMISÉ : certains termes reviennent trop souvent, ce qui alourdit la lecture et peut être pénalisé par Google. Réécris cette partie en remplaçant une partie des répétitions des termes ci-dessous par des pronoms, des synonymes ou des tournures équivalentes, sans perdre d'information. Garde la structure, les liens <a> et une longueur proche.
+
+Termes trop répétés dans l'ensemble de l'article (nombre actuel → maximum conseillé pour TOUT l'article) :
+${excess.map((e) => `- ${e.expression} : ${e.count} → ${e.to}`).join("\n")}
+
+Partie à réécrire :
+${sectionHtml}
+
+Format de sortie (JSON) : html (balises autorisées : <p>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table>), verify (liste vide sauf nouvelle affirmation chiffrée).`;
 }
 
 function optimizePrompt(brief: Brief, sectionHtml: string, needed: { expression: string; need: number }[], avoid: string[]): string {
@@ -214,6 +263,78 @@ Partie à réécrire :
 ${sectionHtml}
 
 Format de sortie (JSON) : html (mêmes balises autorisées : <p>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table>), verify (affirmations chiffrées ou réglementaires à vérifier, liste vide sinon).`;
+}
+
+// ------------------------------------------------------------------ faits
+
+const FACTS_SCHEMA = { type: "object", properties: { facts: { type: "array", items: { type: "string" } } }, required: ["facts"] };
+const FIX_SCHEMA = {
+  type: "object",
+  properties: { changed: { type: "boolean" }, html: { type: "string" } },
+  required: ["changed", "html"],
+};
+
+// Regroupe les affirmations signalées par la rédaction en faits uniques.
+async function uniqueFacts(claims: string[]): Promise<string[]> {
+  if (!claims.length) return [];
+  const out = await geminiJson<{ facts: string[] }>(
+    `Voici des affirmations chiffrées ou réglementaires relevées dans un article français sur l'investissement. Plusieurs disent la même chose. Regroupe-les en FAITS UNIQUES (12 au maximum, les plus importants d'abord), chacun formulé en une phrase précise et vérifiable, avec ses chiffres.
+
+${claims.map((c) => `- ${c}`).join("\n")}
+
+Réponds en JSON : facts (liste de phrases).`,
+    FACTS_SCHEMA,
+    { model: GEMINI_FLASH, temperature: 0, thinkingBudget: 512 }
+  );
+  return (out.facts ?? []).map((f) => f.trim()).filter(Boolean).slice(0, 12);
+}
+
+async function checkFact(fact: string): Promise<FactCheck> {
+  const today = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  try {
+    const { data, sources } = await geminiGrounded<{ verdict?: string; correction?: string }>(
+      `Tu es vérificateur pour un média financier français. Nous sommes le ${today}. Vérifie l'affirmation suivante pour la France, en cherchant sur le web et en privilégiant les sources officielles (impots.gouv.fr, bofip.impots.gouv.fr, service-public.fr, legifrance.gouv.fr, amf-france.org, economie.gouv.fr), dans leur version la plus récente.
+
+Affirmation : « ${fact} »
+
+Réponds UNIQUEMENT par un objet JSON :
+{"verdict": "confirme" | "faux" | "incertain", "correction": "si faux : l'affirmation corrigée en une phrase, sinon chaîne vide"}
+« confirme » seulement si une source fiable le dit explicitement ; « incertain » si les sources manquent, divergent ou datent.`
+    );
+    const verdict = data.verdict === "confirme" ? "confirme" : data.verdict === "faux" && data.correction?.trim() ? "corrige" : "incertain";
+    return { claim: fact, verdict, correction: verdict === "corrige" ? data.correction!.trim() : undefined, sources };
+  } catch (err) {
+    console.error("[seo/draft] vérification:", err);
+    return { claim: fact, verdict: "incertain", sources: [] };
+  }
+}
+
+// Applique les corrections dans les parties qui contiennent l'erreur.
+async function applyCorrections(parts: Part[], fixes: FactCheck[]): Promise<Part[]> {
+  const list = fixes.map((f) => `- Erroné : ${f.claim}\n  Correct : ${f.correction}`).join("\n");
+  const out: Part[] = [];
+  for (const p of parts) {
+    try {
+      const r = await geminiJson<{ changed: boolean; html: string }>(
+        `Voici une partie d'article (HTML) et une liste de corrections factuelles. Si la partie contient une des informations erronées, corrige-la avec l'information correcte en changeant le moins de mots possible (garde balises, liens et style). Sinon, renvoie changed = false.
+
+Corrections :
+${list}
+
+Partie :
+${p.html}
+
+Réponds en JSON : changed (booléen), html (la partie, corrigée ou identique).`,
+        FIX_SCHEMA,
+        { model: GEMINI_FLASH, temperature: 0, thinkingBudget: 512 }
+      );
+      const next = r.changed ? sanitize(r.html ?? "") : p.html;
+      out.push(r.changed && wordCount(next) >= wordCount(p.html) * 0.8 ? { ...p, html: next } : p);
+    } catch {
+      out.push(p);
+    }
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ tâche
@@ -256,6 +377,18 @@ export async function latestGuide(admin: Admin, keywordId: string, subject?: str
     .limit(5);
   const guides = (data ?? []).map((r) => r.guide as GuideSummary);
   return guides.find((g) => g.checked && (!subject || sameQuery(g, subject))) ?? null;
+}
+
+// Guides enregistrés avant l'ajout des questions Google : on les relit
+// (lecture gratuite) pour récupérer ces questions.
+export async function ensureQuestions(guide: GuideSummary | null): Promise<GuideSummary | null> {
+  if (!guide || guide.questions || !serpmanticsConfigured()) return guide;
+  try {
+    const fresh = await readGuide(guide.id);
+    return fresh ? { ...guide, questions: fresh.questions ?? [] } : guide;
+  } catch {
+    return guide;
+  }
 }
 
 // Contrôle de pertinence : sur un mot-clé ambigu (« fip » = la radio), les
@@ -321,7 +454,7 @@ async function analyse(admin: Admin, draftId: string, query: string, label: stri
 }
 
 export async function loadGuide(admin: Admin, draftId: string, kw: SeoKeyword, subject: string): Promise<GuideSummary> {
-  const reuse = await latestGuide(admin, kw.id, subject);
+  const reuse = await ensureQuestions(await latestGuide(admin, kw.id, subject));
   if (reuse) {
     await update(admin, draftId, { status: "guide", step: "Analyse récente des pages concurrentes réutilisée", guide_id: reuse.id, guide: reuse });
     return reuse;
@@ -369,7 +502,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
     if (!brief?.outline?.length) {
       await update(admin, draftId, { status: "writing", step: "Préparation du plan (moins d'une minute)" });
       const setup = await loadSeoSetup(admin);
-      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, await latestGuide(admin, kw.id));
+      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, await ensureQuestions(await latestGuide(admin, kw.id)));
       await admin.from("seo_keywords").update({ brief, brief_at: brief.generated_at }).eq("id", kw.id);
     }
 
@@ -413,6 +546,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
           words: s.words,
           stillNeeded: needed(assemble(parts), terms),
           written: parts.map((p) => p.h2 ?? "introduction"),
+          usedHtml: assemble(parts),
           caution: kw.caution,
         }),
         SECTION_SCHEMA,
@@ -424,12 +558,14 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
 
     // 4. Score
     await update(admin, draftId, { status: "scoring", step: "Calcul du score d'optimisation (moins d'une minute)" });
-    let html = typoHtml(assemble(parts));
+    let html = typoHtml(dedupeLinks(assemble(parts)));
     let score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
     let cov = coverage(html, terms);
 
     // 5. Optimisation (une passe) si le score ou la couverture est insuffisant
-    if ((score != null && score < TARGET_SCORE) || cov.missing.length > cov.total * 0.25) {
+    // (seulement sous l'objectif : au-dessus, ajouter des termes mène à la
+    // sur-optimisation)
+    if (score == null ? cov.missing.length > cov.total * 0.25 : score < TARGET_SCORE) {
       for (let i = 0; i < parts.length; i++) {
         const need = needed(assemble(parts), terms);
         if (!need.length) break;
@@ -449,10 +585,72 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
           verify.push(...(out.verify ?? []));
         }
       }
-      html = typoHtml(assemble(parts));
+      html = typoHtml(dedupeLinks(assemble(parts)));
       await update(admin, draftId, { status: "scoring", step: "Nouveau calcul du score (moins d'une minute)" });
       score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
       cov = coverage(html, terms);
+    }
+
+    // 6. Garde-fou sur-optimisation : score au-delà de 100 ou termes nettement
+    //    plus répétés que chez les concurrents → une passe d'allègement.
+    if ((score != null && score > MAX_SCORE) || cov.excess.length > 0) {
+      // Score > 100 sans terme franchement excessif : on vise ceux qui
+      // dépassent simplement la borne haute des concurrents.
+      const text = norm(plainText(html));
+      const excess = cov.excess.length
+        ? cov.excess
+        : terms
+            .map((t) => ({ expression: t.expression, count: countTerm(text, t.expression), to: t.to }))
+            .filter((e) => e.to > 0 && e.count > e.to);
+      if (excess.length) {
+        for (let i = 0; i < parts.length; i++) {
+          const local = norm(plainText(parts[i].html));
+          const here = excess.filter((e) => countTerm(local, e.expression) > 0);
+          if (!here.length) continue;
+          await update(admin, draftId, {
+            status: "optimizing",
+            step: typo(`Allègement des répétitions ${i + 1}/${parts.length} (encore ${remaining(parts.length - i)})`),
+          });
+          const out = await geminiJson<SectionOut>(trimPrompt(brief, parts[i].html, here), SECTION_SCHEMA, {
+            model: GEMINI_PRO,
+            temperature: 0.3,
+            thinkingBudget: 1024,
+          });
+          const next = sanitize(out.html ?? "");
+          if (wordCount(next) >= wordCount(parts[i].html) * 0.8) parts[i] = { ...parts[i], html: next };
+        }
+        html = typoHtml(dedupeLinks(assemble(parts)));
+        await update(admin, draftId, { status: "scoring", step: "Nouveau calcul du score (moins d'une minute)" });
+        score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
+        cov = coverage(html, terms);
+      }
+    }
+
+    // 7. Vérification des faits sur le web, AVANT d'afficher le brouillon :
+    //    les erreurs sont corrigées dans le texte, seuls les points sans
+    //    source sûre restent à vérifier par l'éditeur.
+    let facts: FactCheck[] = [];
+    try {
+      await update(admin, draftId, { status: "scoring", step: "Vérification des chiffres et de la réglementation (1 à 2\u00a0min)" });
+      const unique = await uniqueFacts(verify.map((v) => v.trim()).filter(Boolean));
+      for (let i = 0; i < unique.length; i += 3) {
+        await update(admin, draftId, {
+          step: `Vérification des chiffres et de la réglementation ${Math.min(i + 3, unique.length)}/${unique.length}`,
+        });
+        facts.push(...(await Promise.all(unique.slice(i, i + 3).map(checkFact))));
+      }
+      const fixes = facts.filter((f) => f.verdict === "corrige");
+      if (fixes.length) {
+        await update(admin, draftId, { step: "Correction des erreurs trouvées (moins d'une minute)" });
+        const fixed = await applyCorrections(parts, fixes);
+        parts.splice(0, parts.length, ...fixed);
+        html = typoHtml(dedupeLinks(assemble(parts)));
+        score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
+        cov = coverage(html, terms);
+      }
+    } catch (err) {
+      console.error("[seo/draft] vérification des faits:", err);
+      facts = verify.map((v) => ({ claim: v, verdict: "incertain" as const, sources: [] }));
     }
 
     await update(admin, draftId, {
@@ -463,7 +661,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
       word_count: wordCount(html),
       score,
       coverage: cov,
-      verify: [...new Set(verify.map((v) => typo(v.trim())).filter(Boolean))],
+      verify: facts.map((f) => ({ ...f, claim: typo(f.claim), correction: f.correction ? typo(f.correction) : undefined })),
     });
   } catch (err) {
     console.error("[seo/draft] Erreur:", err);

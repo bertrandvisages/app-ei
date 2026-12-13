@@ -289,8 +289,8 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
                     <Sparkline values={k.series.map((s) => s.position)} />
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <Button variant="ghost" size="sm" onClick={() => setBriefFor(k)} title="Ce qu'il faut écrire pour ce mot-clé">
-                      Brief
+                    <Button variant="ghost" size="sm" onClick={() => setBriefFor(k)} title="Rédiger un dossier pour ce mot-clé">
+                      Rédiger
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => setDetailId(k.id)}>
                       Détail

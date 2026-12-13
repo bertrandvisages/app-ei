@@ -63,6 +63,8 @@ export type Brief = {
     related_keywords: string[];
     // Nombre de termes de l'analyse sémantique pris en compte (0 si aucune).
     semantic_terms?: number;
+    // « Autres questions posées » par Google sur la requête (analyse sémantique).
+    google_questions?: string[];
   };
 };
 
@@ -300,8 +302,9 @@ function buildPrompt(input: {
   related: string[];
   candidates: LinkCandidate[];
   guideTerms: GuideTerm[];
+  googleQuestions: string[];
 }): string {
-  const { kw, decision, queries, related, candidates, guideTerms } = input;
+  const { kw, decision, queries, related, candidates, guideTerms, googleQuestions } = input;
   const facts = [
     `Formulations : ${splitAlternatives(kw.keyword).join(" | ")}`,
     kw.monthly_volume != null && `Volume mensuel estimé : ${kw.monthly_volume}`,
@@ -330,7 +333,7 @@ RECHERCHES RÉELLES DES INTERNAUTES qui contiennent ce mot-clé (Search Console,
 ${queries.length ? queries.map((q) => `- ${q.query} (${Math.round(q.impressions)} impressions)`).join("\n") : "(aucune donnée : le site n'apparaît pas encore sur ces recherches ; appuie-toi sur ta connaissance du sujet)"}
 
 ${related.length ? `MOTS-CLÉS SECONDAIRES du tableau, à intégrer naturellement :\n${related.map((r) => `- ${r}`).join("\n")}\n` : ""}
-${guideTerms.length ? `CHAMP SÉMANTIQUE des pages les mieux classées (terme : nombre d'occurrences conseillé dans l'article), à répartir dans le plan et à reprendre dans « terms » :\n${guideTerms.slice(0, 50).map((t) => `- ${t.expression} : ${t.from} à ${t.to}`).join("\n")}\n` : ""}
+${googleQuestions.length ? `QUESTIONS QUE GOOGLE AFFICHE sur cette requête (« Autres questions posées ») : à reprendre en priorité dans « questions » et à traiter dans le plan (celles qui concernent le sujet du site) :\n${googleQuestions.map((q) => `- ${q}`).join("\n")}\n` : ""}${guideTerms.length ? `CHAMP SÉMANTIQUE des pages les mieux classées (terme : nombre d'occurrences conseillé dans l'article), à répartir dans le plan et à reprendre dans « terms » :\n${guideTerms.slice(0, 50).map((t) => `- ${t.expression} : ${t.from} à ${t.to}`).join("\n")}\n` : ""}
 PAGES DU SITE pour le maillage interne (tu ne peux proposer QUE ces URL, recopiées à l'identique) :
 ${candidates.map((c) => `- ${c.url} : ${c.title}`).join("\n")}
 
@@ -346,7 +349,7 @@ ${candidates.map((c) => `- ${c.url} : ${c.title}`).join("\n")}
 - meta_description : 150 caractères maximum, incitative, contenant le mot-clé.
 - excerpt : chapô de 2 phrases.
 - outline : 4 à 7 parties H2 dans l'ordre de lecture ; pour chacune, notes = ce qu'il faut y dire concrètement (2 à 3 phrases, en citant les recherches réelles qui s'y rattachent) ; h3 = sous-parties éventuelles (peut être vide).
-- questions : 5 à 10 questions précises auxquelles le texte doit répondre, tirées en priorité des recherches réelles.
+- questions : 5 à 10 questions précises auxquelles le texte doit répondre, tirées en priorité des questions affichées par Google puis des recherches réelles.
 - terms : 10 à 20 mots ou expressions du champ lexical à employer.
 - avoid : erreurs à éviter (consigne éditoriale incluse si elle existe, termes à ne pas employer, confusions fréquentes). Peut être vide.
 - internal_links : 3 à 6 liens internes pertinents (url exacte de la liste, texte d'ancre naturel, why = où et pourquoi le placer).
@@ -433,9 +436,10 @@ export async function generateBrief(
   gsc: GscTarget | null,
   gscProblem: string | null,
   kw: SeoKeyword,
-  guide: Pick<GuideSummary, "add" | "length"> | null = null
+  guide: Pick<GuideSummary, "add" | "length" | "questions"> | null = null
 ): Promise<Brief> {
   const guideTerms: GuideTerm[] = guide?.add ?? [];
+  const googleQuestions = guide?.questions ?? [];
   let queries: BriefQuery[] = [];
   let pages: BriefPage[] = [];
   let problem = gsc ? null : gscProblem ?? "Search Console non configurée";
@@ -448,12 +452,12 @@ export async function generateBrief(
   }
   const [candidates, related] = await Promise.all([linkCandidates(admin), relatedKeywords(admin, kw)]);
   const decision = decide(kw, pages, candidates);
-  const g = await geminiJson<GeminiBrief>(buildPrompt({ kw, decision, queries, related, candidates, guideTerms }), SCHEMA);
+  const g = await geminiJson<GeminiBrief>(buildPrompt({ kw, decision, queries, related, candidates, guideTerms, googleQuestions }), SCHEMA);
   return {
     generated_at: new Date().toISOString(),
     keyword: kw.label ?? kw.keyword,
     decision,
     ...withReference(withLength(cleanBrief(g, candidates), guide?.length ?? null), decision, kw),
-    data: { queries, pages, gsc_problem: problem, related_keywords: related, semantic_terms: Math.min(50, guideTerms.length) },
+    data: { queries, pages, gsc_problem: problem, related_keywords: related, semantic_terms: Math.min(50, guideTerms.length), google_questions: googleQuestions },
   };
 }
