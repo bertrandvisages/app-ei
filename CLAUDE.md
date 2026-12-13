@@ -77,7 +77,7 @@ Bucket `media`, public read. RLS autorise les authentifiés à INSERT/UPDATE/DEL
 - API à activer dans le projet : Search Console API, Google Analytics Data API, **Google Analytics Admin API** (listes des propriétés GA4).
 - On a d'abord essayé un compte de service : Search Console et GA4 refusaient son e-mail (« ne correspond à aucun compte Google »). Abandonné.
 - GA4 du site = la nôtre (`G-DHHWE8LZ37`) ; celle du client vit dans son conteneur GTM. GA4 ne compte que les visiteurs ayant accepté les cookies (tarteaucitron).
-- Schéma : `supabase-seo.sql` (v1 mots-clés, v2 colonnes éditoriales, v3 comptes Google + réglages, v4 page qui se positionne ; RLS activée sans policy : accès uniquement via les routes, en service_role).
+- Schéma : `supabase-seo.sql` (v1 mots-clés, v2 colonnes éditoriales, v3 comptes Google + réglages, v4 page qui se positionne, v5 brief de contenu ; RLS activée sans policy : accès uniquement via les routes, en service_role).
 
 ## Coolify webhook
 
@@ -139,6 +139,7 @@ Si tu ajoutes une env var et un simple Restart ne la voit pas, fais un **Redeplo
 | `/api/seo/ga4` | GET | **admin** | GA4 Data API en direct (totaux, courbe, pages, canaux) |
 | `/api/seo/sync` | POST | **admin** | bouton « Mettre à jour maintenant » (même synchro que le cron) |
 | `/api/seo/keywords/import` | POST | **admin** | import du tableau de mots-clés (CSV lu côté client) |
+| `/api/seo/brief` | GET/POST | **admin** | brief de contenu d'un mot-clé (Gemini 2.5 Flash + recherches GSC qui contiennent le mot-clé + pages du site pour le maillage) ; enregistré dans `seo_keywords.brief` |
 | `/api/seo/google` | GET/PUT/DELETE | **admin** | comptes Google connectés + leurs propriétés, choix GSC/GA4, déconnexion |
 | `/api/seo/google/connect` · `/callback` | GET | **admin** | aller-retour OAuth Google (state anti-CSRF en cookie) |
 | `/api/cron/seo-sync` | GET | `Bearer CRON_SECRET` | archive chaque jour les 10 derniers jours GSC des mots-clés dans `seo_keyword_daily`. Scheduled Task Coolify quotidienne. |
