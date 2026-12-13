@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { PENDING_DEPLOY_EVENT } from "@/components/header";
 import { RichEditorFull } from "@/components/rich-editor-full";
 import {
   getSitePage,
@@ -145,8 +146,11 @@ export function PageZonesEditor({ pageKey }: { pageKey: string }) {
       if (!res.ok) throw new Error(data.error || "Enregistrement échoué");
       setDirty(false);
       toast.success(
-        "Contenu enregistré. Clique sur « Mettre à jour le site » pour publier."
+        data.saved === 0
+          ? "Aucune modification à enregistrer."
+          : `${data.saved} zone${data.saved > 1 ? "s" : ""} enregistrée${data.saved > 1 ? "s" : ""}. Clique sur «\u00a0Mettre à jour le site\u00a0» pour publier.`
       );
+      window.dispatchEvent(new Event(PENDING_DEPLOY_EVENT));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Enregistrement échoué");
     } finally {
