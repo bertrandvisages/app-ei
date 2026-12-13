@@ -2,7 +2,12 @@
 // rédaction assistée.
 
 export const GEMINI_FLASH = "gemini-2.5-flash";
-export const GEMINI_PRO = "gemini-2.5-pro";
+// Rédaction : le meilleur modèle disponible pour ce compte, puis repli. Google
+// retire les anciens modèles aux nouveaux comptes (404 « no longer
+// available ») : on passe alors au suivant de la liste. GEMINI_WRITER_MODEL
+// (Coolify) permet d'en imposer un sans redéployer de code.
+export const GEMINI_PRO = "writer";
+const WRITER_CHAIN = [process.env.GEMINI_WRITER_MODEL, "gemini-3.8-flash", GEMINI_FLASH].filter(Boolean) as string[];
 
 type Resp = {
   candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
@@ -15,8 +20,29 @@ export async function geminiJson<T>(
 ): Promise<T> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY non configurée côté serveur");
-  const model = opts.model ?? GEMINI_FLASH;
+  const chain = opts.model === GEMINI_PRO ? WRITER_CHAIN : [opts.model ?? GEMINI_FLASH];
+  let lastError: Error | null = null;
+  for (const model of chain) {
+    try {
+      return await callModel<T>(apiKey, model, prompt, schema, opts);
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      // Modèle retiré (404) ou réglage refusé par ce modèle (400) : on essaie
+      // le suivant. Autre erreur : on arrête.
+      if (!/^Gemini (404|400)\b/.test(lastError.message) || model === chain.at(-1)) throw lastError;
+      console.warn(`[gemini] ${model} indisponible, repli sur le modèle suivant`);
+    }
+  }
+  throw lastError ?? new Error("Aucun modèle Gemini disponible");
+}
 
+async function callModel<T>(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  schema: object,
+  opts: { temperature?: number; thinkingBudget?: number; maxOutputTokens?: number }
+): Promise<T> {
   let res: Response | null = null;
   // 2 tentatives : Gemini renvoie parfois 429/503 sous charge.
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -28,7 +54,9 @@ export async function geminiJson<T>(
         generationConfig: {
           temperature: opts.temperature ?? 0.4,
           maxOutputTokens: opts.maxOutputTokens ?? 16384,
-          thinkingConfig: { thinkingBudget: opts.thinkingBudget ?? 2048 },
+          // thinkingBudget est propre aux modèles 2.5 (les suivants ont leur
+          // propre réglage par défaut).
+          ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: opts.thinkingBudget ?? 2048 } } : {}),
           responseMimeType: "application/json",
           responseSchema: schema,
         },

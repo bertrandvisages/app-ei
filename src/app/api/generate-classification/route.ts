@@ -99,7 +99,7 @@ Choisis la valeur DOMINANTE pour chaque axe. Réponds uniquement en JSON.`;
   } catch (err) {
     return NextResponse.json(
       {
-        error: `Erreur réseau Gemini : ${
+        error: `Erreur réseau du service de génération\u00a0: ${
           err instanceof Error ? err.message : "inconnue"
         }`,
       },
@@ -109,8 +109,9 @@ Choisis la valeur DOMINANTE pour chaque axe. Réponds uniquement en JSON.`;
 
   if (!geminiRes.ok) {
     const errText = await geminiRes.text().catch(() => "");
+    console.error(`[generate-classification] Gemini ${geminiRes.status}:`, errText.slice(0, 500));
     return NextResponse.json(
-      { error: `Gemini ${geminiRes.status} : ${errText.slice(0, 200)}` },
+      { error: `Service de génération indisponible (${geminiRes.status}), réessayez.` },
       { status: 502 }
     );
   }
@@ -132,7 +133,7 @@ Choisis la valeur DOMINANTE pour chaque axe. Réponds uniquement en JSON.`;
     parsed = JSON.parse(raw);
   } catch {
     return NextResponse.json(
-      { error: "Réponse Gemini illisible" },
+      { error: "Réponse illisible, réessayez" },
       { status: 502 }
     );
   }

@@ -16,6 +16,7 @@ import { generateBrief, type Brief } from "@/lib/seo/brief";
 import { splitAlternatives } from "@/lib/seo/match";
 import { GEMINI_PRO, geminiJson } from "@/lib/seo/gemini";
 import { typo, typoHtml } from "@/lib/seo/typo";
+import { publicError } from "@/lib/seo/public-error";
 import { createGuide, scoreContent, waitGuide, type GuideSummary, type GuideTerm } from "@/lib/seo/serpmantics";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -214,6 +215,12 @@ Format de sortie (JSON) : html (mêmes balises autorisées : <p>, <h3>, <ul>, <o
 
 // ------------------------------------------------------------------ tâche
 
+// Temps restant affiché à l'écran : ~45 s par partie rédigée, + le score.
+function remaining(partsLeft: number): string {
+  const min = Math.max(1, Math.round((partsLeft * 45 + 30) / 60));
+  return `environ ${min}\u00a0min`;
+}
+
 type Part = { h2: string | null; html: string };
 
 function assemble(parts: Part[]): string {
@@ -236,15 +243,15 @@ async function loadGuide(admin: Admin, draftId: string, kw: SeoKeyword): Promise
     .limit(1);
   const reuse = (prev?.[0]?.guide as GuideSummary | undefined) ?? null;
   if (reuse) {
-    await update(admin, draftId, { status: "guide", step: "Guide SERPmantics récent réutilisé", guide_id: reuse.id, guide: reuse });
+    await update(admin, draftId, { status: "guide", step: "Analyse récente des pages concurrentes réutilisée", guide_id: reuse.id, guide: reuse });
     return reuse;
   }
   const query = splitAlternatives(kw.keyword)[0] ?? kw.keyword;
-  await update(admin, draftId, { status: "guide", step: "Analyse SERPmantics des pages concurrentes (1 à 5 min)" });
+  await update(admin, draftId, { status: "guide", step: "Analyse des pages concurrentes (1 à 5\u00a0min)" });
   const id = await createGuide(query);
   await update(admin, draftId, { guide_id: id });
   const guide = await waitGuide(id, (n) =>
-    update(admin, draftId, { step: `Analyse SERPmantics en cours (${Math.round(((n + 1) * 12) / 60)} min)` })
+    update(admin, draftId, { step: `Analyse des pages concurrentes (${Math.max(1, Math.round(((n + 1) * 12) / 60))}\u00a0min écoulées, 1 à 5\u00a0min au total)` })
   );
   await update(admin, draftId, { guide });
   return guide;
@@ -294,7 +301,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
       const s = steps[i];
       await update(admin, draftId, {
         status: "writing",
-        step: typo(`Rédaction ${i + 1}/${steps.length} : ${s.h2 ?? "introduction"}`),
+        step: typo(`Rédaction ${i + 1}/${steps.length} : ${s.h2 ?? "introduction"} (encore ${remaining(steps.length - i)})`),
       });
       const out = await geminiJson<SectionOut>(
         sectionPrompt({
@@ -315,7 +322,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
     }
 
     // 4. Score
-    await update(admin, draftId, { status: "scoring", step: "Calcul du score SERPmantics" });
+    await update(admin, draftId, { status: "scoring", step: "Calcul du score d'optimisation (moins d'une minute)" });
     let html = typoHtml(assemble(parts));
     let score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
     let cov = coverage(html, terms);
@@ -327,7 +334,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
         if (!need.length) break;
         await update(admin, draftId, {
           status: "optimizing",
-          step: `Optimisation ${i + 1}/${parts.length} (score ${score != null ? Math.round(score) : "?"}, objectif ${TARGET_SCORE})`,
+          step: typo(`Optimisation ${i + 1}/${parts.length} : score ${score != null ? Math.round(score) : "?"}, objectif ${TARGET_SCORE} (encore ${remaining(parts.length - i)})`),
         });
         const out = await geminiJson<SectionOut>(optimizePrompt(brief, parts[i].html, need, guide.avoid), SECTION_SCHEMA, {
           model: GEMINI_PRO,
@@ -342,7 +349,7 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
         }
       }
       html = typoHtml(assemble(parts));
-      await update(admin, draftId, { status: "scoring", step: "Nouveau score SERPmantics" });
+      await update(admin, draftId, { status: "scoring", step: "Nouveau calcul du score (moins d'une minute)" });
       score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
       cov = coverage(html, terms);
     }
@@ -359,6 +366,10 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
     });
   } catch (err) {
     console.error("[seo/draft] Erreur:", err);
-    await update(admin, draftId, { status: "error", step: null, error: err instanceof Error ? err.message : "Erreur inconnue" });
+    await update(admin, draftId, {
+      status: "error",
+      step: null,
+      error: publicError(err instanceof Error ? err.message : "Erreur inconnue"),
+    });
   }
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { triggerLenoncoteRebuild } from "@/lib/trigger-deploy";
+import { SITE_PAGES } from "@/lib/site-pages";
 
 // Lit le timestamp du dernier déploiement depuis site_meta (singleton id=1).
 // Renvoie null si la table n'existe pas encore — le compteur tombe alors
@@ -18,57 +19,62 @@ async function readLastDeployAt(
   return data.last_deploy_at as string;
 }
 
-async function countPending(
+export type PendingItem = { kind: "Dossier" | "Opinion" | "Auteur" | "Page"; label: string; detail?: string };
+
+// Ce qui partira au prochain « Mettre à jour le site » : le compteur (même
+// calcul qu'avant) et la liste détaillée affichée au survol du bouton.
+async function listPending(
   supabase: Awaited<ReturnType<typeof createClient>>,
   lastDeployAt: string | null
-): Promise<number> {
-  // Dossiers / contributions : on compte les "publié" dont la date de
-  // publication est postérieure au dernier déploiement.
-  const buildPublishedQuery = (table: "dossiers" | "contributions") => {
+): Promise<{ count: number; items: PendingItem[] }> {
+  // Dossiers / contributions : les "publié" dont la date de publication est
+  // postérieure au dernier déploiement.
+  const published = (table: "dossiers" | "contributions") => {
     let q = supabase
       .from(table)
-      .select("id", { count: "exact", head: true })
-      .eq("status", "publie");
+      .select("title, published_at")
+      .eq("status", "publie")
+      .order("published_at", { ascending: false });
     if (lastDeployAt) q = q.gt("published_at", lastDeployAt);
     return q;
   };
 
-  // Auteurs : on compte ceux modifiés (création ou update) depuis le
-  // dernier déploiement. Pas de notion de status pour les auteurs, et
-  // le trigger update_authors_updated_at maintient updated_at à jour.
-  const buildAuthorsQuery = () => {
-    let q = supabase
-      .from("authors")
-      .select("id", { count: "exact", head: true });
-    if (lastDeployAt) q = q.gt("updated_at", lastDeployAt);
-    return q;
-  };
+  // Auteurs : créés ou modifiés depuis le dernier déploiement (le trigger
+  // update_authors_updated_at maintient updated_at à jour).
+  let authorsQ = supabase.from("authors").select("name, updated_at").order("updated_at", { ascending: false });
+  if (lastDeployAt) authorsQ = authorsQ.gt("updated_at", lastDeployAt);
 
-  const [d, c, a] = await Promise.all([
-    buildPublishedQuery("dossiers"),
-    buildPublishedQuery("contributions"),
-    buildAuthorsQuery(),
-  ]);
+  const [d, c, a] = await Promise.all([published("dossiers"), published("contributions"), authorsQ]);
 
-  // Zones de contenu des pages statiques modifiées depuis le dernier déploiement
-  // (module « Contenu des pages »). Résilient : si la table n'existe pas encore,
-  // on compte 0 sans faire échouer le compteur global.
-  let zonesCount = 0;
+  const items: PendingItem[] = [
+    ...((d.data ?? []) as { title: string }[]).map((r) => ({ kind: "Dossier" as const, label: r.title })),
+    ...((c.data ?? []) as { title: string }[]).map((r) => ({ kind: "Opinion" as const, label: r.title })),
+    ...((a.data ?? []) as { name: string }[]).map((r) => ({ kind: "Auteur" as const, label: r.name })),
+  ];
+  let count = items.length;
+
+  // Zones de contenu des pages statiques modifiées depuis le dernier
+  // déploiement (module « Contenu des pages »), regroupées par page.
+  // Résilient : si la table n'existe pas encore, rien n'est compté.
   try {
-    let zq = supabase
-      .from("site_zones")
-      .select("page", { count: "exact", head: true });
+    let zq = supabase.from("site_zones").select("page");
     if (lastDeployAt) zq = zq.gt("updated_at", lastDeployAt);
     const z = await zq;
-    zonesCount = z.count ?? 0;
+    const byPage = new Map<string, number>();
+    for (const row of (z.data ?? []) as { page: string }[]) byPage.set(row.page, (byPage.get(row.page) ?? 0) + 1);
+    for (const [page, n] of byPage) {
+      const label = SITE_PAGES.find((p) => p.key === page)?.label ?? page;
+      items.push({ kind: "Page", label, detail: `${n} zone${n > 1 ? "s" : ""} modifiée${n > 1 ? "s" : ""}` });
+      count += n;
+    }
   } catch {
-    zonesCount = 0;
+    // table absente
   }
 
-  return (d.count ?? 0) + (c.count ?? 0) + (a.count ?? 0) + zonesCount;
+  return { count, items };
 }
 
-// GET : renvoie { last_deploy_at, pending_count }
+// GET : renvoie { last_deploy_at, pending_count, pending_items }
 export async function GET() {
   const supabase = await createClient();
   const {
@@ -80,10 +86,11 @@ export async function GET() {
 
   try {
     const lastDeployAt = await readLastDeployAt(supabase);
-    const pending = await countPending(supabase, lastDeployAt);
+    const pending = await listPending(supabase, lastDeployAt);
     return NextResponse.json({
       last_deploy_at: lastDeployAt,
-      pending_count: pending,
+      pending_count: pending.count,
+      pending_items: pending.items,
     });
   } catch (err) {
     return NextResponse.json(
