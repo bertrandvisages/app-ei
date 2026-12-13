@@ -231,30 +231,112 @@ function needed(html: string, terms: GuideTerm[]) {
   return coverage(html, terms).missing.map((m) => ({ expression: m.expression, need: m.from - m.count }));
 }
 
-async function loadGuide(admin: Admin, draftId: string, kw: SeoKeyword): Promise<GuideSummary> {
+// Dernier guide CONTRÔLÉ pour ce mot-clé (moins de 90 jours), ou null.
+export async function latestGuide(admin: Admin, keywordId: string): Promise<GuideSummary | null> {
   const since = new Date(Date.now() - GUIDE_REUSE_DAYS * 86400_000).toISOString();
+  const { data } = await admin
+    .from("seo_drafts")
+    .select("guide")
+    .eq("keyword_id", keywordId)
+    .not("guide", "is", null)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(5);
+  const guides = (data ?? []).map((r) => r.guide as GuideSummary);
+  return guides.find((g) => g.checked) ?? null;
+}
+
+// Contrôle de pertinence : sur un mot-clé ambigu (« fip » = la radio), les
+// pages qui se classent peuvent parler d'autre chose que d'investissement.
+// Gemini garde les termes et concurrents pertinents et, si l'analyse est
+// hors sujet, propose une requête précisée.
+const CHECK_SCHEMA = {
+  type: "object",
+  properties: {
+    off_topic: { type: "boolean" },
+    better_query: { type: "string" },
+    relevant_competitors: { type: "array", items: { type: "integer" } },
+    irrelevant_terms: { type: "array", items: { type: "string" } },
+  },
+  required: ["off_topic", "better_query", "relevant_competitors", "irrelevant_terms"],
+};
+
+async function checkGuide(guide: GuideSummary, kw: SeoKeyword) {
+  const prompt = `Site : « Le Non Coté », média français sur l'investissement non coté (private equity, dette privée, FCPI, FIP, fiscalité de l'épargne, gestion de patrimoine).
+Mot-clé visé : « ${kw.label ?? kw.keyword} »${kw.theme ? ` (thème : ${kw.theme})` : ""}.
+Une analyse des 10 premiers résultats Google pour la requête « ${guide.query} » a donné :
+
+PAGES (numérotées) :
+${guide.competitors.map((c, i) => `${i}. ${c.url} : ${c.title}`).join("\n")}
+
+TERMES RECOMMANDÉS :
+${guide.add.map((t) => t.expression).join(", ")}
+
+Réponds en JSON :
+- relevant_competitors : numéros des pages qui traitent du sujet tel que l'entend le site (investissement, finance, fiscalité).
+- off_topic : true si la MAJORITÉ des pages parle d'autre chose (homonyme : radio, marque, lieu…).
+- better_query : si off_topic, une requête Google courte et précise qui lève l'ambiguïté dans le sens du site (ex. « fip fonds d'investissement de proximité ») ; sinon chaîne vide.
+- irrelevant_terms : termes de la liste sans rapport avec le sujet du site (recopiés à l'identique).`;
+  return geminiJson<{ off_topic: boolean; better_query: string; relevant_competitors: number[]; irrelevant_terms: string[] }>(
+    prompt,
+    CHECK_SCHEMA,
+    { temperature: 0, thinkingBudget: 512 }
+  );
+}
+
+function applyCheck(guide: GuideSummary, c: Awaited<ReturnType<typeof checkGuide>>): GuideSummary {
+  const drop = new Set(c.irrelevant_terms.map((t) => t.trim().toLowerCase()));
+  const keepIdx = new Set(c.relevant_competitors);
+  return {
+    ...guide,
+    add: guide.add.filter((t) => !drop.has(t.expression.toLowerCase())),
+    competitors: guide.competitors.filter((_, i) => keepIdx.has(i)),
+    dropped: guide.add.filter((t) => drop.has(t.expression.toLowerCase())).map((t) => t.expression),
+    checked: true,
+  };
+}
+
+async function analyse(admin: Admin, draftId: string, query: string, label: string): Promise<GuideSummary> {
+  await update(admin, draftId, { status: "guide", step: `${label} (1 à 5\u00a0min)` });
+  const id = await createGuide(query);
+  await update(admin, draftId, { guide_id: id });
+  return waitGuide(id, (n) =>
+    update(admin, draftId, {
+      step: `${label} (${Math.max(1, Math.round(((n + 1) * 12) / 60))}\u00a0min écoulées, 1 à 5\u00a0min au total)`,
+    })
+  );
+}
+
+export async function loadGuide(admin: Admin, draftId: string, kw: SeoKeyword): Promise<GuideSummary> {
+  const reuse = await latestGuide(admin, kw.id);
+  if (reuse) {
+    await update(admin, draftId, { status: "guide", step: "Analyse récente des pages concurrentes réutilisée", guide_id: reuse.id, guide: reuse });
+    return reuse;
+  }
+
+  // Guide déjà payé mais pas encore contrôlé (brouillons d'avant le contrôle) :
+  // on le contrôle plutôt que d'en recréer un.
   const { data: prev } = await admin
     .from("seo_drafts")
     .select("guide")
     .eq("keyword_id", kw.id)
     .not("guide", "is", null)
-    .gte("created_at", since)
+    .gte("created_at", new Date(Date.now() - GUIDE_REUSE_DAYS * 86400_000).toISOString())
     .order("created_at", { ascending: false })
     .limit(1);
-  const reuse = (prev?.[0]?.guide as GuideSummary | undefined) ?? null;
-  if (reuse) {
-    await update(admin, draftId, { status: "guide", step: "Analyse récente des pages concurrentes réutilisée", guide_id: reuse.id, guide: reuse });
-    return reuse;
+  let guide = (prev?.[0]?.guide as GuideSummary | undefined) ?? null;
+  if (!guide) guide = await analyse(admin, draftId, splitAlternatives(kw.keyword)[0] ?? kw.keyword, "Analyse des pages concurrentes");
+
+  await update(admin, draftId, { status: "guide", step: "Contrôle de pertinence de l'analyse (quelques secondes)" });
+  let check = await checkGuide(guide, kw);
+  if (check.off_topic && check.better_query.trim() && check.better_query.trim().toLowerCase() !== guide.query.toLowerCase()) {
+    // Analyse hors sujet (homonyme) : une seule relance avec la requête précisée.
+    guide = await analyse(admin, draftId, check.better_query.trim(), `Résultats hors sujet, nouvelle analyse sur «\u00a0${check.better_query.trim()}\u00a0»`);
+    check = await checkGuide(guide, kw);
   }
-  const query = splitAlternatives(kw.keyword)[0] ?? kw.keyword;
-  await update(admin, draftId, { status: "guide", step: "Analyse des pages concurrentes (1 à 5\u00a0min)" });
-  const id = await createGuide(query);
-  await update(admin, draftId, { guide_id: id });
-  const guide = await waitGuide(id, (n) =>
-    update(admin, draftId, { step: `Analyse des pages concurrentes (${Math.max(1, Math.round(((n + 1) * 12) / 60))}\u00a0min écoulées, 1 à 5\u00a0min au total)` })
-  );
-  await update(admin, draftId, { guide });
-  return guide;
+  const checked = applyCheck(guide, check);
+  await update(admin, draftId, { guide: checked, guide_id: checked.id });
+  return checked;
 }
 
 export async function runDraft(draftId: string, keywordId: string): Promise<void> {
@@ -269,18 +351,18 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
     if (!kwRow) throw new Error("Mot-clé introuvable");
     const kw = kwRow as unknown as SeoKeyword & { brief: Brief | null };
 
-    // 1. Brief
-    let brief = kw.brief;
-    if (!brief?.outline?.length) {
-      await update(admin, draftId, { status: "writing", step: "Préparation du brief" });
-      const setup = await loadSeoSetup(admin);
-      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, "");
-      await admin.from("seo_keywords").update({ brief, brief_at: brief.generated_at }).eq("id", kw.id);
-    }
-
-    // 2. Guide SERPmantics
+    // 1. Guide d'analyse sémantique (termes, longueur, plans concurrents)
     const guide = await loadGuide(admin, draftId, kw);
     const terms = guide.add.slice(0, 80);
+
+    // 2. Brief (réutilisé, sinon généré avec les termes du guide)
+    let brief = kw.brief;
+    if (!brief?.outline?.length) {
+      await update(admin, draftId, { status: "writing", step: "Préparation du plan (moins d'une minute)" });
+      const setup = await loadSeoSetup(admin);
+      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, guide.add);
+      await admin.from("seo_keywords").update({ brief, brief_at: brief.generated_at }).eq("id", kw.id);
+    }
 
     // 3. Rédaction partie par partie
     const target = Math.min(3500, Math.max(brief.word_count, Math.round(guide.length.from * 1.05)));

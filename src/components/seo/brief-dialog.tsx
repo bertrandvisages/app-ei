@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtDateTime, fmtInt, fmtPos, shortPath } from "@/lib/seo/format";
 import type { Brief } from "@/lib/seo/brief";
@@ -75,11 +74,9 @@ function briefAsText(b: Brief): string {
 export function BriefDialog({ keywordId, label, onClose }: { keywordId: string; label: string; onClose: () => void }) {
   const router = useRouter();
   const [brief, setBrief] = useState<Brief | null>(null);
-  const [terms, setTerms] = useState("");
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showTerms, setShowTerms] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,8 +87,6 @@ export function BriefDialog({ keywordId, label, onClose }: { keywordId: string; 
         if (!res.ok) setError(data.error ?? `Erreur ${res.status}`);
         else {
           setBrief(data.brief);
-          setTerms(data.terms ?? "");
-          if (data.terms) setShowTerms(true);
         }
       })
       .catch(() => !cancelled && setError("Erreur réseau"))
@@ -108,7 +103,7 @@ export function BriefDialog({ keywordId, label, onClose }: { keywordId: string; 
       const res = await fetch("/api/seo/brief", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: keywordId, terms }),
+        body: JSON.stringify({ id: keywordId }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? `Erreur ${res.status}`);
@@ -159,24 +154,6 @@ export function BriefDialog({ keywordId, label, onClose }: { keywordId: string; 
               : "Ce qu'il faut écrire pour se positionner sur ce mot-clé, préparé à partir de Search Console, du tableau de mots-clés et des pages du site."}
           </DialogDescription>
         </DialogHeader>
-
-        <div className="space-y-2">
-          <button
-            type="button"
-            className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-            onClick={() => setShowTerms((v) => !v)}
-          >
-            {showTerms ? "▾" : "▸"} Termes de votre outil d&apos;analyse sémantique (facultatif)
-          </button>
-          {showTerms && (
-            <Textarea
-              value={terms}
-              onChange={(e) => setTerms(e.target.value)}
-              rows={4}
-              placeholder="Collez ici la liste de termes recommandés par votre outil (un par ligne ou séparés par des virgules). Ils seront répartis dans le plan."
-            />
-          )}
-        </div>
 
         <div className="flex flex-wrap gap-2">
           <Button onClick={generate} disabled={generating || loading}>
@@ -320,6 +297,11 @@ function BriefView({ brief: b }: { brief: Brief }) {
         {b.data.gsc_problem && (
           <p className="text-xs text-amber-800">Search Console non utilisée{NB}: {b.data.gsc_problem}</p>
         )}
+        <p className="text-xs text-muted-foreground">
+          {b.data.semantic_terms
+            ? `Champ sémantique des pages les mieux classées${NB}: ${b.data.semantic_terms} termes pris en compte.`
+            : `Champ sémantique des concurrents non encore disponible${NB}: il sera intégré au prochain brief, après une première rédaction.`}
+        </p>
         {b.data.related_keywords.length > 0 && (
           <p className="text-xs text-muted-foreground">
             Mots-clés liés dans votre tableau{NB}: {b.data.related_keywords.join(", ")}

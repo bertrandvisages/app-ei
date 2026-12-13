@@ -16,6 +16,7 @@ import { containsVariantsExpression, gscFilterFor, splitAlternatives } from "@/l
 import type { SeoKeyword } from "@/lib/seo/keywords";
 import { geminiJson } from "@/lib/seo/gemini";
 import { typo } from "@/lib/seo/typo";
+import type { GuideTerm } from "@/lib/seo/serpmantics";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -50,6 +51,8 @@ export type Brief = {
     pages: BriefPage[];
     gsc_problem: string | null;
     related_keywords: string[];
+    // Nombre de termes de l'analyse sémantique pris en compte (0 si aucune).
+    semantic_terms?: number;
   };
 };
 
@@ -231,9 +234,9 @@ function buildPrompt(input: {
   queries: BriefQuery[];
   related: string[];
   candidates: LinkCandidate[];
-  terms: string;
+  guideTerms: GuideTerm[];
 }): string {
-  const { kw, decision, queries, related, candidates, terms } = input;
+  const { kw, decision, queries, related, candidates, guideTerms } = input;
   const facts = [
     `Formulations : ${splitAlternatives(kw.keyword).join(" | ")}`,
     kw.monthly_volume != null && `Volume mensuel estimé : ${kw.monthly_volume}`,
@@ -256,7 +259,7 @@ RECHERCHES RÉELLES DES INTERNAUTES qui contiennent ce mot-clé (Search Console,
 ${queries.length ? queries.map((q) => `- ${q.query} (${Math.round(q.impressions)} impressions)`).join("\n") : "(aucune donnée : le site n'apparaît pas encore sur ces recherches ; appuie-toi sur ta connaissance du sujet)"}
 
 ${related.length ? `MOTS-CLÉS SECONDAIRES du tableau, à intégrer naturellement :\n${related.map((r) => `- ${r}`).join("\n")}\n` : ""}
-${terms.trim() ? `TERMES RECOMMANDÉS PAR L'OUTIL D'ANALYSE SÉMANTIQUE (à répartir dans le plan) :\n${terms.trim()}\n` : ""}
+${guideTerms.length ? `CHAMP SÉMANTIQUE des pages les mieux classées (terme : nombre d'occurrences conseillé dans l'article), à répartir dans le plan et à reprendre dans « terms » :\n${guideTerms.slice(0, 50).map((t) => `- ${t.expression} : ${t.from} à ${t.to}`).join("\n")}\n` : ""}
 PAGES DU SITE pour le maillage interne (tu ne peux proposer QUE ces URL, recopiées à l'identique) :
 ${candidates.map((c) => `- ${c.url} : ${c.title}`).join("\n")}
 
@@ -315,7 +318,7 @@ export async function generateBrief(
   gsc: GscTarget | null,
   gscProblem: string | null,
   kw: SeoKeyword,
-  terms: string
+  guideTerms: GuideTerm[] = []
 ): Promise<Brief> {
   let queries: BriefQuery[] = [];
   let pages: BriefPage[] = [];
@@ -329,12 +332,12 @@ export async function generateBrief(
   }
   const [candidates, related] = await Promise.all([linkCandidates(admin), relatedKeywords(admin, kw)]);
   const decision = decide(kw, pages);
-  const g = await geminiJson<GeminiBrief>(buildPrompt({ kw, decision, queries, related, candidates, terms }), SCHEMA);
+  const g = await geminiJson<GeminiBrief>(buildPrompt({ kw, decision, queries, related, candidates, guideTerms }), SCHEMA);
   return {
     generated_at: new Date().toISOString(),
     keyword: kw.label ?? kw.keyword,
     decision,
     ...cleanBrief(g, candidates),
-    data: { queries, pages, gsc_problem: problem, related_keywords: related },
+    data: { queries, pages, gsc_problem: problem, related_keywords: related, semantic_terms: Math.min(50, guideTerms.length) },
   };
 }
