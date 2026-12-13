@@ -81,7 +81,25 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "zones requis" }, { status: 400 });
   }
 
-  const validKeys = new Map(pageZones(pageDef).map((z) => [z.key, z.kind]));
+  const defs = pageZones(pageDef);
+  const validKeys = new Map(defs.map((z) => [z.key, z.kind]));
+  const defaults = new Map(defs.map((z) => [z.key, z]));
+
+  // Zones déjà enregistrées : on ne réécrit QUE celles qui changent, pour que
+  // le compteur « Mettre à jour le site » reflète les vraies modifications
+  // (l'éditeur envoie toute la page à chaque enregistrement).
+  const { data: existingRows, error: readError } = await supabase
+    .from("site_zones")
+    .select("zone, kind, value, image_alt")
+    .eq("page", pageDef.key);
+  if (readError) {
+    return NextResponse.json({ error: readError.message }, { status: 500 });
+  }
+  const existing = new Map(
+    ((existingRows ?? []) as { zone: string; kind: string; value: string | null; image_alt: string | null }[]).map(
+      (r) => [r.zone, r]
+    )
+  );
 
   const rows = [];
   for (const z of body.zones as Array<{
@@ -91,12 +109,26 @@ export async function PUT(request: Request) {
   }>) {
     const kind = z.zone ? validKeys.get(z.zone) : undefined;
     if (!z.zone || !kind) continue; // on ignore une zone inconnue du registre
+    const value = nullIfBlank(z.value);
+    const image_alt = kind === "image" ? nullIfBlank(z.image_alt) : null;
+    const prev = existing.get(z.zone);
+    if (prev) {
+      if (prev.kind === kind && prev.value === value && prev.image_alt === image_alt) continue; // inchangée
+    } else {
+      // Jamais enregistrée : le site affiche la valeur par défaut. Inutile de
+      // l'écrire si elle n'a pas été modifiée (ou laissée vide).
+      const def = defaults.get(z.zone);
+      const sameAsDefault =
+        (value === null || value === nullIfBlank(def?.defaultValue)) &&
+        (kind !== "image" || image_alt === null || image_alt === nullIfBlank(def?.defaultAlt));
+      if (sameAsDefault) continue;
+    }
     rows.push({
       page: pageDef.key,
       zone: z.zone,
       kind,
-      value: nullIfBlank(z.value),
-      image_alt: kind === "image" ? nullIfBlank(z.image_alt) : null,
+      value,
+      image_alt,
       updated_by: user.id,
     });
   }

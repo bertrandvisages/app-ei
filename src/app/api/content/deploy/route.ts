@@ -53,19 +53,38 @@ async function listPending(
   ];
   let count = items.length;
 
-  // Zones de contenu des pages statiques modifiées depuis le dernier
-  // déploiement (module « Contenu des pages »), regroupées par page.
-  // Résilient : si la table n'existe pas encore, rien n'est compté.
+  // Pages statiques modifiées depuis le dernier déploiement (module « Contenu
+  // des pages ») : 1 par page, quel que soit le nombre de zones, avec la date
+  // de la dernière modification. Résilient : table absente → rien compté.
   try {
-    let zq = supabase.from("site_zones").select("page");
+    let zq = supabase.from("site_zones").select("page, updated_at");
     if (lastDeployAt) zq = zq.gt("updated_at", lastDeployAt);
     const z = await zq;
-    const byPage = new Map<string, number>();
-    for (const row of (z.data ?? []) as { page: string }[]) byPage.set(row.page, (byPage.get(row.page) ?? 0) + 1);
-    for (const [page, n] of byPage) {
+    const byPage = new Map<string, { zones: number; last: string }>();
+    for (const row of (z.data ?? []) as { page: string; updated_at: string }[]) {
+      const cur = byPage.get(row.page) ?? { zones: 0, last: row.updated_at };
+      byPage.set(row.page, { zones: cur.zones + 1, last: row.updated_at > cur.last ? row.updated_at : cur.last });
+    }
+    const fmt = (iso: string) => {
+      const parts = new Intl.DateTimeFormat("fr-FR", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Europe/Paris",
+      }).formatToParts(new Date(iso));
+      const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+      return `${get("day")}\u00a0${get("month")} à ${get("hour")}\u00a0h\u00a0${get("minute")}`;
+    };
+    for (const [page, info] of byPage) {
       const label = SITE_PAGES.find((p) => p.key === page)?.label ?? page;
-      items.push({ kind: "Page", label, detail: `${n} zone${n > 1 ? "s" : ""} modifiée${n > 1 ? "s" : ""}` });
-      count += n;
+      const date = fmt(info.last);
+      items.push({
+        kind: "Page",
+        label,
+        detail: `modifiée le ${date}, ${info.zones}\u00a0zone${info.zones > 1 ? "s" : ""}`,
+      });
+      count += 1;
     }
   } catch {
     // table absente
