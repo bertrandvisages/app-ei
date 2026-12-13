@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { fmtDateTime, fmtInt, fmtPos, shortPath } from "@/lib/seo/format";
 import type { Brief } from "@/lib/seo/brief";
 import { briefToHtml, DOSSIER_PREFILL_KEY } from "@/lib/seo/brief-html";
+import { DraftPanel } from "@/components/seo/draft-panel";
 
 
 const NB = " ";
@@ -195,6 +196,8 @@ export function BriefDialog({ keywordId, label, onClose }: { keywordId: string; 
 
         {error && <p className="text-sm text-red-700">{error}</p>}
         {loading && <p className="py-6 text-center text-sm text-muted-foreground">Chargement…</p>}
+
+        {brief && <DraftPanel keywordId={keywordId} brief={brief} />}
 
         {brief && <BriefView brief={brief} />}
       </DialogContent>

@@ -77,7 +77,13 @@ Bucket `media`, public read. RLS autorise les authentifiés à INSERT/UPDATE/DEL
 - API à activer dans le projet : Search Console API, Google Analytics Data API, **Google Analytics Admin API** (listes des propriétés GA4).
 - On a d'abord essayé un compte de service : Search Console et GA4 refusaient son e-mail (« ne correspond à aucun compte Google »). Abandonné.
 - GA4 du site = la nôtre (`G-DHHWE8LZ37`) ; celle du client vit dans son conteneur GTM. GA4 ne compte que les visiteurs ayant accepté les cookies (tarteaucitron).
-- Schéma : `supabase-seo.sql` (v1 mots-clés, v2 colonnes éditoriales, v3 comptes Google + réglages, v4 page qui se positionne, v5 brief de contenu ; RLS activée sans policy : accès uniquement via les routes, en service_role).
+- Schéma : `supabase-seo.sql` (v1 mots-clés, v2 colonnes éditoriales, v3 comptes Google + réglages, v4 page qui se positionne, v5 brief de contenu, v6 brouillons `seo_drafts` ; RLS activée sans policy : accès uniquement via les routes, en service_role).
+
+## SERPmantics (rédaction assistée)
+
+- Serveur MCP en JSON-RPC (`https://app.serpmantics.com/api/v1/mcp`, `Authorization: Bearer`), même compte et même clé que le blog BSA (`site-bsa/blog-kit/tools/serpmantics.py`). Runtime : `SERPMANTICS_API_KEY`.
+- **Guide + score uniquement** : `create_guides`, `get_guide`, `create_score` (gratuit). Les outils à jetons IA (`create_outline`, `create_meta`, `create_intent`, `create_internal_links`, `create_eeat*`) sont refusés dans `src/lib/seo/serpmantics.ts` : le brief Gemini les remplace.
+- Un guide consomme du quota : il est réutilisé 90 jours par mot-clé (`seo_drafts.guide`).
 
 ## Coolify webhook
 
@@ -140,6 +146,7 @@ Si tu ajoutes une env var et un simple Restart ne la voit pas, fais un **Redeplo
 | `/api/seo/sync` | POST | **admin** | bouton « Mettre à jour maintenant » (même synchro que le cron) |
 | `/api/seo/keywords/import` | POST | **admin** | import du tableau de mots-clés (CSV lu côté client) |
 | `/api/seo/brief` | GET/POST | **admin** | brief de contenu d'un mot-clé (Gemini 2.5 Flash + recherches GSC qui contiennent le mot-clé + pages du site pour le maillage) ; enregistré dans `seo_keywords.brief` |
+| `/api/seo/draft` | GET/POST | **admin** | rédaction assistée en tâche de fond (`after()`) : guide SERPmantics (réutilisé 90 j) → Gemini 2.5 Pro partie par partie → score SERPmantics + couverture des termes → 1 passe d'optimisation. Table `seo_drafts`, jamais publié tel quel |
 | `/api/seo/google` | GET/PUT/DELETE | **admin** | comptes Google connectés + leurs propriétés, choix GSC/GA4, déconnexion |
 | `/api/seo/google/connect` · `/callback` | GET | **admin** | aller-retour OAuth Google (state anti-CSRF en cookie) |
 | `/api/cron/seo-sync` | GET | `Bearer CRON_SECRET` | archive chaque jour les 10 derniers jours GSC des mots-clés dans `seo_keyword_daily`. Scheduled Task Coolify quotidienne. |

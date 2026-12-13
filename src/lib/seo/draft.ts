@@ -1,0 +1,364 @@
+// Rédaction assistée d'un mot-clé, en tâche de fond (lancée par
+// /api/seo/draft avec after()). Étapes, toutes tracées dans seo_drafts :
+//   1. brief (réutilise le dernier, sinon le génère) ;
+//   2. guide SERPmantics : termes et fréquences, longueur, plans concurrents
+//      (réutilisé 90 jours pour économiser le quota) ;
+//   3. rédaction par Gemini, partie par partie, en suivant le plan du brief et
+//      en comptant au fil de l'eau les termes encore insuffisants ;
+//   4. score SERPmantics (gratuit) + couverture locale des termes ;
+//   5. si besoin, une passe d'optimisation, puis nouveau score.
+// Le brouillon n'est jamais publié : l'éditeur le reprend dans un dossier.
+
+import { createAdminClient } from "@/lib/supabase/admin";
+import { loadSeoSetup } from "@/lib/seo/google";
+import { KEYWORD_COLUMNS, type SeoKeyword } from "@/lib/seo/keywords";
+import { generateBrief, type Brief } from "@/lib/seo/brief";
+import { splitAlternatives } from "@/lib/seo/match";
+import { GEMINI_PRO, geminiJson } from "@/lib/seo/gemini";
+import { typo, typoHtml } from "@/lib/seo/typo";
+import { createGuide, scoreContent, waitGuide, type GuideSummary, type GuideTerm } from "@/lib/seo/serpmantics";
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+export const TARGET_SCORE = 75;
+const GUIDE_REUSE_DAYS = 90;
+// Au-delà, un brouillon « en cours » est considéré comme interrompu
+// (redémarrage du serveur pendant la rédaction).
+export const STALE_MINUTES = 20;
+
+export type Coverage = {
+  total: number;
+  covered: number;
+  missing: { expression: string; count: number; from: number }[];
+  excess: { expression: string; count: number; to: number }[];
+};
+
+export type DraftRow = {
+  id: string;
+  keyword_id: string;
+  status: "queued" | "guide" | "writing" | "scoring" | "optimizing" | "done" | "error";
+  step: string | null;
+  guide_id: string | null;
+  guide: GuideSummary | null;
+  title: string | null;
+  content: string | null;
+  word_count: number | null;
+  score: number | null;
+  coverage: Coverage | null;
+  verify: string[] | null;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+async function update(admin: Admin, id: string, patch: Partial<DraftRow>) {
+  const { error } = await admin
+    .from("seo_drafts")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) console.error("[seo/draft] update:", error.message);
+}
+
+// ------------------------------------------------------------------ texte
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[’`]/g, "'")
+    .replace(/[\s ]+/g, " ");
+
+export const plainText = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&[a-z]+;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const wordCount = (html: string) => plainText(html).split(/\s+/).filter(Boolean).length;
+
+function countTerm(normText: string, expression: string): number {
+  const e = norm(expression).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!e.trim()) return 0;
+  return (normText.match(new RegExp(`(?<![a-z0-9])${e}(?![a-z0-9])`, "g")) ?? []).length;
+}
+
+export function coverage(html: string, terms: GuideTerm[]): Coverage {
+  const text = norm(plainText(html));
+  const missing: Coverage["missing"] = [];
+  const excess: Coverage["excess"] = [];
+  let covered = 0;
+  for (const t of terms) {
+    const count = countTerm(text, t.expression);
+    if (count >= t.from) covered++;
+    else missing.push({ expression: t.expression, count, from: t.from });
+    if (t.to > 0 && count > Math.ceil(t.to * 1.5)) excess.push({ expression: t.expression, count, to: t.to });
+  }
+  return { total: terms.length, covered, missing, excess };
+}
+
+// Balises autorisées dans l'éditeur des dossiers ; tout le reste est retiré.
+function sanitize(html: string): string {
+  return html
+    .replace(/```(?:html)?/g, "")
+    .replace(/<(script|style|iframe)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<\/?h1\b[^>]*>/gi, (m) => m.replace(/h1/i, "h3"))
+    .replace(/<\/?h2\b[^>]*>/gi, (m) => m.replace(/h2/i, "h3"))
+    .replace(/<(\/?)([a-z0-9]+)\b([^>]*)>/gi, (_m, slash: string, tag: string, attrs: string) => {
+      const t = tag.toLowerCase();
+      const ok = ["h3", "h4", "p", "ul", "ol", "li", "strong", "em", "a", "table", "thead", "tbody", "tr", "th", "td", "br", "blockquote"];
+      if (!ok.includes(t)) return "";
+      if (t === "a" && !slash) {
+        const href = /href\s*=\s*"([^"]+)"/i.exec(attrs)?.[1];
+        return href ? `<a href="${href}">` : "<a>";
+      }
+      return `<${slash}${t}>`;
+    })
+    .trim();
+}
+
+// ------------------------------------------------------------------ Gemini
+
+const SECTION_SCHEMA = {
+  type: "object",
+  properties: {
+    html: { type: "string" },
+    verify: { type: "array", items: { type: "string" } },
+  },
+  required: ["html", "verify"],
+};
+
+type SectionOut = { html: string; verify: string[] };
+
+const STYLE = `Site : « Le Non Coté » (lenoncote.fr), média pédagogique français sur l'investissement non coté (private equity, dette privée, infrastructure, immobilier non coté, FCPI, FIP, fiscalité). Lecteurs : épargnants, investisseurs particuliers et conseillers en gestion de patrimoine.
+Style : français clair et précis, phrases courtes, vouvoiement, exemples concrets, ton expert mais accessible, jamais promotionnel. Aucune promesse de rendement, rappeler les risques (perte en capital, illiquidité) quand c'est pertinent. Pas de tiret long ni moyen, pas de formules creuses (« dans un monde en constante évolution », « il est important de noter »), pas d'anglicismes inutiles. Ne jamais inventer de source, d'étude ou de citation.`;
+
+function termsBlock(terms: { expression: string; need: number }[]): string {
+  if (!terms.length) return "(tous les termes du guide sont déjà assez présents)";
+  return terms.map((t) => `- ${t.expression} (encore ${t.need} fois au total dans l'article)`).join("\n");
+}
+
+function sectionPrompt(ctx: {
+  brief: Brief;
+  guide: GuideSummary;
+  kind: "intro" | "section" | "conclusion";
+  index: number;
+  words: number;
+  stillNeeded: { expression: string; need: number }[];
+  written: string[];
+  caution: string | null;
+}): string {
+  const { brief, guide, kind, index, words, stillNeeded, written, caution } = ctx;
+  const sec = kind === "section" ? brief.outline[index] : null;
+  const plan = brief.outline.map((s, i) => `${i + 1}. ${s.h2}${s.h3.length ? ` (${s.h3.join(" ; ")})` : ""}`).join("\n");
+  const competitors = guide.competitors
+    .slice(0, 6)
+    .map((c) => `- ${c.title || c.url} : ${c.headings.filter((h) => h.hn === 2).map((h) => h.text).slice(0, 10).join(" | ")}`)
+    .join("\n");
+  const task =
+    kind === "intro"
+      ? `Écris l'INTRODUCTION (sans titre) : accroche concrète, problème du lecteur, ce que l'article va lui apprendre. Le mot-clé « ${brief.keyword} » apparaît dans la première phrase ou la deuxième.`
+      : kind === "conclusion"
+        ? `Écris la CONCLUSION (sans titre H2, il est ajouté automatiquement) : synthèse en quelques phrases ou une courte liste des points clés, puis une ouverture utile (prochaine étape pour le lecteur).`
+        : `Écris le CONTENU de la partie « ${sec!.h2} » (le titre H2 est ajouté automatiquement, ne le répète pas).
+Ce qu'elle doit dire : ${sec!.notes}
+${sec!.h3.length ? `Sous-parties à traiter en <h3> : ${sec!.h3.join(" ; ")}` : "Ajoute des <h3> seulement si la partie dépasse 300 mots."}`;
+
+  return `${STYLE}
+
+Tu rédiges un article sur le mot-clé « ${brief.keyword} ».
+Titre : ${brief.title}
+Intention de recherche : ${brief.intent}
+Angle : ${brief.angle}
+Lecteur : ${brief.audience}
+${caution ? `CONSIGNE ÉDITORIALE IMPÉRATIVE : ${caution}\n` : ""}${brief.avoid.length ? `À éviter : ${brief.avoid.join(" ; ")}\n` : ""}
+Plan complet de l'article :
+${plan}
+
+Parties déjà écrites : ${written.length ? written.join(" | ") : "aucune"} (ne répète pas ce qu'elles disent).
+
+Plans des articles concurrents les mieux classés (pour ne rien oublier, ne pas copier) :
+${competitors || "(indisponible)"}
+
+TÂCHE : ${task}
+Longueur visée : environ ${words} mots.
+
+Termes à intégrer NATURELLEMENT, seulement ceux qui ont leur place dans CETTE partie (jamais de bourrage, une phrase forcée est pire qu'un terme absent) :
+${termsBlock(stillNeeded.slice(0, 40))}
+${guide.avoid.length ? `Termes à ne pas employer : ${guide.avoid.slice(0, 20).join(", ")}\n` : ""}
+Liens internes : si un de ces liens a naturellement sa place dans CETTE partie, insère-le une seule fois avec <a href="URL">ancre</a> (chaque lien une seule fois dans tout l'article) :
+${brief.internal_links.map((l) => `- ${l.url} (ancre conseillée : ${l.anchor})`).join("\n") || "(aucun)"}
+
+Format de sortie (JSON) :
+- html : uniquement des balises <p>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table> (pas de <h1>, pas de <h2>, pas de Markdown).
+- verify : chaque affirmation chiffrée ou réglementaire précise de cette partie (taux, plafond, durée de détention, montant, date, article de loi) que l'éditeur doit vérifier avant publication, formulée brièvement. Liste vide s'il n'y en a pas.
+Si un chiffre précis est incertain, préfère une formulation prudente (« de l'ordre de », « selon la réglementation en vigueur ») plutôt que d'inventer.`;
+}
+
+function optimizePrompt(brief: Brief, sectionHtml: string, needed: { expression: string; need: number }[], avoid: string[]): string {
+  return `${STYLE}
+
+Voici une partie d'un article sur « ${brief.keyword} » (HTML). Réécris-la en y intégrant NATURELLEMENT ceux des termes suivants qui ont leur place dans cette partie, en ajoutant au besoin une ou deux phrases utiles. Garde le sens, la structure, les liens <a> existants et une longueur proche (+20 % maximum). Pas de bourrage : un terme qui n'a pas sa place ici doit être ignoré.
+
+Termes à renforcer :
+${termsBlock(needed.slice(0, 30))}
+${avoid.length ? `Termes à ne pas employer : ${avoid.slice(0, 20).join(", ")}\n` : ""}
+Partie à réécrire :
+${sectionHtml}
+
+Format de sortie (JSON) : html (mêmes balises autorisées : <p>, <h3>, <ul>, <ol>, <li>, <strong>, <em>, <a>, <table>), verify (affirmations chiffrées ou réglementaires à vérifier, liste vide sinon).`;
+}
+
+// ------------------------------------------------------------------ tâche
+
+type Part = { h2: string | null; html: string };
+
+function assemble(parts: Part[]): string {
+  return parts.map((p) => (p.h2 ? `<h2>${p.h2.replace(/</g, "&lt;")}</h2>` : "") + p.html).join("");
+}
+
+function needed(html: string, terms: GuideTerm[]) {
+  return coverage(html, terms).missing.map((m) => ({ expression: m.expression, need: m.from - m.count }));
+}
+
+async function loadGuide(admin: Admin, draftId: string, kw: SeoKeyword): Promise<GuideSummary> {
+  const since = new Date(Date.now() - GUIDE_REUSE_DAYS * 86400_000).toISOString();
+  const { data: prev } = await admin
+    .from("seo_drafts")
+    .select("guide")
+    .eq("keyword_id", kw.id)
+    .not("guide", "is", null)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const reuse = (prev?.[0]?.guide as GuideSummary | undefined) ?? null;
+  if (reuse) {
+    await update(admin, draftId, { status: "guide", step: "Guide SERPmantics récent réutilisé", guide_id: reuse.id, guide: reuse });
+    return reuse;
+  }
+  const query = splitAlternatives(kw.keyword)[0] ?? kw.keyword;
+  await update(admin, draftId, { status: "guide", step: "Analyse SERPmantics des pages concurrentes (1 à 5 min)" });
+  const id = await createGuide(query);
+  await update(admin, draftId, { guide_id: id });
+  const guide = await waitGuide(id, (n) =>
+    update(admin, draftId, { step: `Analyse SERPmantics en cours (${Math.round(((n + 1) * 12) / 60)} min)` })
+  );
+  await update(admin, draftId, { guide });
+  return guide;
+}
+
+export async function runDraft(draftId: string, keywordId: string): Promise<void> {
+  const admin = createAdminClient();
+  try {
+    const { data: kwRow, error } = await admin
+      .from("seo_keywords")
+      .select(`${KEYWORD_COLUMNS}, brief`)
+      .eq("id", keywordId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!kwRow) throw new Error("Mot-clé introuvable");
+    const kw = kwRow as unknown as SeoKeyword & { brief: Brief | null };
+
+    // 1. Brief
+    let brief = kw.brief;
+    if (!brief?.outline?.length) {
+      await update(admin, draftId, { status: "writing", step: "Préparation du brief" });
+      const setup = await loadSeoSetup(admin);
+      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, "");
+      await admin.from("seo_keywords").update({ brief, brief_at: brief.generated_at }).eq("id", kw.id);
+    }
+
+    // 2. Guide SERPmantics
+    const guide = await loadGuide(admin, draftId, kw);
+    const terms = guide.add.slice(0, 80);
+
+    // 3. Rédaction partie par partie
+    const target = Math.min(3500, Math.max(brief.word_count, Math.round(guide.length.from * 1.05)));
+    const n = brief.outline.length;
+    const introWords = 150;
+    const conclusionWords = 150;
+    const perSection = Math.max(180, Math.round((target - introWords - conclusionWords) / Math.max(1, n)));
+
+    const parts: Part[] = [];
+    const verify: string[] = [];
+    const steps: { kind: "intro" | "section" | "conclusion"; index: number; h2: string | null; words: number }[] = [
+      { kind: "intro", index: -1, h2: null, words: introWords },
+      ...brief.outline.map((s, i) => ({ kind: "section" as const, index: i, h2: s.h2, words: perSection })),
+      { kind: "conclusion", index: -1, h2: "En résumé", words: conclusionWords },
+    ];
+
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i];
+      await update(admin, draftId, {
+        status: "writing",
+        step: typo(`Rédaction ${i + 1}/${steps.length} : ${s.h2 ?? "introduction"}`),
+      });
+      const out = await geminiJson<SectionOut>(
+        sectionPrompt({
+          brief,
+          guide,
+          kind: s.kind,
+          index: s.index,
+          words: s.words,
+          stillNeeded: needed(assemble(parts), terms),
+          written: parts.map((p) => p.h2 ?? "introduction"),
+          caution: kw.caution,
+        }),
+        SECTION_SCHEMA,
+        { model: GEMINI_PRO, temperature: 0.6, thinkingBudget: 1024 }
+      );
+      parts.push({ h2: s.h2, html: sanitize(out.html ?? "") });
+      verify.push(...(out.verify ?? []));
+    }
+
+    // 4. Score
+    await update(admin, draftId, { status: "scoring", step: "Calcul du score SERPmantics" });
+    let html = typoHtml(assemble(parts));
+    let score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
+    let cov = coverage(html, terms);
+
+    // 5. Optimisation (une passe) si le score ou la couverture est insuffisant
+    if ((score != null && score < TARGET_SCORE) || cov.missing.length > cov.total * 0.25) {
+      for (let i = 0; i < parts.length; i++) {
+        const need = needed(assemble(parts), terms);
+        if (!need.length) break;
+        await update(admin, draftId, {
+          status: "optimizing",
+          step: `Optimisation ${i + 1}/${parts.length} (score ${score != null ? Math.round(score) : "?"}, objectif ${TARGET_SCORE})`,
+        });
+        const out = await geminiJson<SectionOut>(optimizePrompt(brief, parts[i].html, need, guide.avoid), SECTION_SCHEMA, {
+          model: GEMINI_PRO,
+          temperature: 0.4,
+          thinkingBudget: 1024,
+        });
+        const next = sanitize(out.html ?? "");
+        // Garde-fou : on refuse une réécriture qui tronque la partie.
+        if (wordCount(next) >= wordCount(parts[i].html) * 0.8) {
+          parts[i] = { ...parts[i], html: next };
+          verify.push(...(out.verify ?? []));
+        }
+      }
+      html = typoHtml(assemble(parts));
+      await update(admin, draftId, { status: "scoring", step: "Nouveau score SERPmantics" });
+      score = await scoreContent(guide.id, `<h1>${brief.title}</h1>${html}`);
+      cov = coverage(html, terms);
+    }
+
+    await update(admin, draftId, {
+      status: "done",
+      step: null,
+      title: brief.title,
+      content: html,
+      word_count: wordCount(html),
+      score,
+      coverage: cov,
+      verify: [...new Set(verify.map((v) => typo(v.trim())).filter(Boolean))],
+    });
+  } catch (err) {
+    console.error("[seo/draft] Erreur:", err);
+    await update(admin, draftId, { status: "error", step: null, error: err instanceof Error ? err.message : "Erreur inconnue" });
+  }
+}

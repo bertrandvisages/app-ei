@@ -14,10 +14,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { addDays, gscQuery, isoDate, type GscTarget } from "@/lib/seo/google";
 import { containsVariantsExpression, gscFilterFor, splitAlternatives } from "@/lib/seo/match";
 import type { SeoKeyword } from "@/lib/seo/keywords";
+import { geminiJson } from "@/lib/seo/gemini";
+import { typo } from "@/lib/seo/typo";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-const MODEL = "gemini-2.5-flash";
 export const PUBLIC_SITE = (process.env.PUBLIC_SITE_URL ?? "https://www.lenoncote.fr").replace(/\/+$/, "");
 
 export type BriefQuery = { query: string; impressions: number; clicks: number; position: number };
@@ -278,55 +279,7 @@ ${candidates.map((c) => `- ${c.url} : ${c.title}`).join("\n")}
 Règles d'écriture : français impeccable, pas de tiret long ni de tiret moyen, pas d'anglicismes inutiles. Réponds uniquement en JSON.`;
 }
 
-async function callGemini(prompt: string): Promise<GeminiBrief> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY non configurée côté serveur");
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: "POST",
-    headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 16384,
-        thinkingConfig: { thinkingBudget: 2048 },
-        responseMimeType: "application/json",
-        responseSchema: SCHEMA,
-      },
-    }),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Gemini ${res.status} : ${text.slice(0, 200)}`);
-  }
-  type Resp = { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
-  const data = (await res.json()) as Resp;
-  const cand = data.candidates?.[0];
-  const raw = (cand?.content?.parts ?? [])
-    .filter((p) => !p.thought && typeof p.text === "string")
-    .map((p) => p.text)
-    .join("")
-    .trim();
-  try {
-    return JSON.parse(raw) as GeminiBrief;
-  } catch {
-    throw new Error(
-      cand?.finishReason === "MAX_TOKENS" ? "Réponse Gemini tronquée, relancez la génération." : "Réponse Gemini illisible."
-    );
-  }
-}
-
 // ------------------------------------------------------------------ typographie
-
-// Espaces insécables avant ; : ? ! et dans les guillemets, plus de tirets longs.
-function typo(s: string): string {
-  return s
-    .replace(/\s*[—–]\s*/g, ", ")
-    .replace(/[  ]*([;:?!])/g, " $1")
-    .replace(/«[  ]*/g, "« ")
-    .replace(/[  ]*»/g, " »")
-    .replace(/(https?) :/g, "$1:"); // ne pas casser les URL
-}
 
 function cleanBrief(g: GeminiBrief, candidates: LinkCandidate[]): GeminiBrief {
   const t = (s: unknown) => typo(String(s ?? "").trim());
@@ -376,7 +329,7 @@ export async function generateBrief(
   }
   const [candidates, related] = await Promise.all([linkCandidates(admin), relatedKeywords(admin, kw)]);
   const decision = decide(kw, pages);
-  const g = await callGemini(buildPrompt({ kw, decision, queries, related, candidates, terms }));
+  const g = await geminiJson<GeminiBrief>(buildPrompt({ kw, decision, queries, related, candidates, terms }), SCHEMA);
   return {
     generated_at: new Date().toISOString(),
     keyword: kw.label ?? kw.keyword,
