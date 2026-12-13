@@ -443,7 +443,7 @@ export default function AuteursPage() {
                       className="text-xs h-7"
                       onClick={handleGenerateSeoNew}
                       disabled={generatingSeoNew}
-                      title="Générer un title et une meta description SEO via Gemini"
+                      title="Générer un title et une meta description SEO"
                     >
                       {generatingSeoNew ? "Génération…" : "Générer le SEO"}
                     </Button>
@@ -617,7 +617,7 @@ export default function AuteursPage() {
                           className="text-xs h-7"
                           onClick={handleGenerateSeoEdit}
                           disabled={generatingSeo}
-                          title="Générer un title et une meta description SEO via Gemini"
+                          title="Générer un title et une meta description SEO"
                         >
                           {generatingSeo ? "Génération…" : "Générer le SEO"}
                         </Button>

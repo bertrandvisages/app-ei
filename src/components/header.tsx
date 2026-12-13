@@ -20,10 +20,15 @@ import type { Profile } from "@/lib/types";
 // le prochain focus / polling.
 export const PENDING_DEPLOY_EVENT = "lenoncote:pending-deploy-changed";
 
+type PendingItem = { kind: string; label: string; detail?: string };
+
+const MAX_LISTED = 15;
+
 export function Header({ profile }: { profile: Profile }) {
   const supabase = createClient();
   const router = useRouter();
   const [pendingCount, setPendingCount] = useState<number | null>(null);
+  const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [deploying, setDeploying] = useState(false);
 
   const refreshPending = useCallback(async () => {
@@ -32,6 +37,7 @@ export function Header({ profile }: { profile: Profile }) {
       if (!res.ok) return;
       const data = await res.json();
       setPendingCount(typeof data.pending_count === "number" ? data.pending_count : 0);
+      setPendingItems(Array.isArray(data.pending_items) ? data.pending_items : []);
     } catch {}
   }, []);
 
@@ -55,6 +61,7 @@ export function Header({ profile }: { profile: Profile }) {
       if (!res.ok) throw new Error(data.error || "Erreur");
       toast.success("Mise à jour du site lancée (≈ 1 min)");
       setPendingCount(0);
+      setPendingItems([]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erreur");
     } finally {
@@ -83,28 +90,46 @@ export function Header({ profile }: { profile: Profile }) {
       <div className="md:hidden font-bold text-lg">Le Non Coté</div>
       <div className="flex-1" />
       <div className="flex items-center gap-3">
-        <Button
-          size="sm"
-          onClick={handleDeploy}
-          disabled={deploying || !hasPending}
-          className={
-            hasPending
-              ? "bg-[#E35205] hover:bg-[#c44604] text-white"
-              : ""
-          }
-          variant={hasPending ? "default" : "outline"}
-          title={
-            hasPending
-              ? `Déclencher un rebuild du site public (${pendingCount} publication${pendingCount! > 1 ? "s" : ""} en attente)`
-              : "Aucune publication en attente"
-          }
-        >
-          {deploying
-            ? "Lancement…"
-            : hasPending
-            ? `Mettre à jour le site (${pendingCount})`
-            : "Site à jour"}
-        </Button>
+        {/* Survol (ou focus clavier) : liste de ce qui partira sur le site. */}
+        <div className="group relative">
+          <Button
+            size="sm"
+            onClick={handleDeploy}
+            disabled={deploying || !hasPending}
+            className={hasPending ? "bg-[#E35205] hover:bg-[#c44604] text-white" : ""}
+            variant={hasPending ? "default" : "outline"}
+            aria-describedby={hasPending ? "pending-deploy-list" : undefined}
+          >
+            {deploying ? "Lancement…" : hasPending ? `Mettre à jour le site (${pendingCount})` : "Site à jour"}
+          </Button>
+          {hasPending && pendingItems.length > 0 && (
+            <div
+              id="pending-deploy-list"
+              role="tooltip"
+              className="invisible absolute right-0 top-full z-50 mt-2 w-80 rounded-lg border bg-popover p-3 text-sm text-popover-foreground opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+            >
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                Envoyé sur le site à la prochaine mise à jour{"\u00a0"}:
+              </p>
+              <ul className="max-h-80 space-y-1.5 overflow-y-auto">
+                {pendingItems.slice(0, MAX_LISTED).map((it, i) => (
+                  <li key={`${it.kind}-${it.label}-${i}`} className="leading-snug">
+                    <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {it.kind}
+                    </span>
+                    {it.label}
+                    {it.detail && <span className="text-xs text-muted-foreground"> ({it.detail})</span>}
+                  </li>
+                ))}
+              </ul>
+              {pendingItems.length > MAX_LISTED && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  et {pendingItems.length - MAX_LISTED} autre{pendingItems.length - MAX_LISTED > 1 ? "s" : ""}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
         <Badge variant={profile.role === "admin" ? "default" : "secondary"}>
           {profile.role}
         </Badge>

@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSeoSetup } from "@/lib/seo/google";
 import { KEYWORD_COLUMNS, requireAdmin, type SeoKeyword } from "@/lib/seo/keywords";
 import { generateBrief } from "@/lib/seo/brief";
+import { publicError } from "@/lib/seo/public-error";
 
 // Brief de contenu d'un mot-clé.
 //   GET  ?id=…               → dernier brief enregistré (ou null) + termes
@@ -15,7 +16,7 @@ const MISSING_V5 = "Colonnes du brief absentes\u00a0: exécutez la partie v5 de 
 function fail(err: unknown) {
   const msg = err instanceof Error ? err.message : "Erreur inconnue";
   console.error("[seo/brief] Erreur:", err);
-  return NextResponse.json({ error: /brief/.test(msg) && /column/.test(msg) ? MISSING_V5 : msg }, { status: 500 });
+  return NextResponse.json({ error: /brief/.test(msg) && /column/.test(msg) ? MISSING_V5 : publicError(msg) }, { status: 500 });
 }
 
 export async function GET(request: Request) {

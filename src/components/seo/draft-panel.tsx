@@ -34,7 +34,7 @@ export function DraftPanel({ keywordId, brief }: { keywordId: string; brief: Bri
     }
     setError(null);
     setDraft(data.draft);
-    setConfigured(data.serpmantics !== false);
+    setConfigured(data.available !== false);
   }, [keywordId]);
 
   useEffect(() => {
@@ -100,8 +100,8 @@ export function DraftPanel({ keywordId, brief }: { keywordId: string; brief: Bri
         <div>
           <p className="text-sm font-medium">Brouillon rédigé</p>
           <p className="text-xs text-muted-foreground">
-            SERPmantics analyse les pages concurrentes, Gemini rédige partie par partie, puis le texte est noté et
-            complété. Comptez 3 à 10{NB}minutes ; vous pouvez fermer cette fenêtre.
+            Un premier jet complet, optimisé pour ce mot-clé, à relire avant publication. Comptez 3 à 10{NB}minutes{NB};
+            vous pouvez fermer cette fenêtre et revenir plus tard.
           </p>
         </div>
         <Button onClick={start} disabled={starting || running || !configured} variant={draft?.status === "done" ? "outline" : "default"}>
@@ -111,7 +111,7 @@ export function DraftPanel({ keywordId, brief }: { keywordId: string; brief: Bri
 
       {!configured && (
         <p className="text-xs text-amber-800">
-          Clé SERPmantics absente{NB}: ajoutez SERPMANTICS_API_KEY dans Coolify (Runtime), puis Redeploy.
+          Rédaction automatique indisponible pour le moment (configuration du serveur incomplète).
         </p>
       )}
       {error && <p className="text-xs text-red-700">{error}</p>}
@@ -129,7 +129,7 @@ export function DraftPanel({ keywordId, brief }: { keywordId: string; brief: Bri
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-md border bg-background px-2 py-1.5">
-              <p className="text-xs text-muted-foreground">Score SERPmantics</p>
+              <p className="text-xs text-muted-foreground">Score d&apos;optimisation</p>
               <p className={`text-lg font-semibold tabular-nums ${score != null && score >= TARGET ? "text-emerald-700" : "text-amber-800"}`}>
                 {score != null ? Math.round(score) : "–"}
                 <span className="text-xs font-normal text-muted-foreground">/100 (objectif {TARGET})</span>

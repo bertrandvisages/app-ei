@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { currentUserId, requireAdmin } from "@/lib/seo/keywords";
 import { runDraft, STALE_MINUTES, type DraftRow } from "@/lib/seo/draft";
 import { serpmanticsConfigured } from "@/lib/seo/serpmantics";
+import { publicError } from "@/lib/seo/public-error";
 
 // Rédaction assistée.
 //   GET  ?keyword=…   → dernier brouillon du mot-clé (ou null)
@@ -18,7 +19,8 @@ const RUNNING = ["queued", "guide", "writing", "scoring", "optimizing"];
 function fail(err: unknown) {
   const msg = err instanceof Error ? err.message : "Erreur inconnue";
   console.error("[seo/draft] Erreur:", err);
-  return NextResponse.json({ error: /seo_drafts/.test(msg) && /does not exist|schema cache|relation/i.test(msg) ? MISSING_V6 : msg }, { status: 500 });
+  const missing = /seo_drafts/.test(msg) && /does not exist|schema cache|relation/i.test(msg);
+  return NextResponse.json({ error: missing ? MISSING_V6 : publicError(msg) }, { status: 500 });
 }
 
 // Un brouillon « en cours » qui n'avance plus a été interrompu (redémarrage).
@@ -44,7 +46,7 @@ export async function GET(request: Request) {
     if (error) throw new Error(`seo_drafts : ${error.message}`);
     return NextResponse.json({
       draft: withStale((data?.[0] as DraftRow | undefined) ?? null),
-      serpmantics: serpmanticsConfigured(),
+      available: serpmanticsConfigured(),
     });
   } catch (err) {
     return fail(err);
@@ -57,7 +59,7 @@ export async function POST(request: Request) {
     if (denied) return denied;
     if (!serpmanticsConfigured()) {
       return NextResponse.json(
-        { error: "SERPMANTICS_API_KEY absente : ajoutez-la dans Coolify (Runtime) puis Redeploy." },
+        { error: "Rédaction automatique indisponible\u00a0: configuration du serveur incomplète." },
         { status: 400 }
       );
     }

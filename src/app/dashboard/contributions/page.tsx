@@ -446,7 +446,7 @@ export default function ContributionsPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erreur Gemini");
+      if (!res.ok) throw new Error(data.error || "Erreur de génération");
 
       setGenCandidates((prev) => ({
         ...prev,
@@ -1247,7 +1247,7 @@ export default function ContributionsPage() {
                                   className="text-xs h-7"
                                   onClick={handleGenerateSeo}
                                   disabled={generatingSeo}
-                                  title="Générer un title et une meta description SEO via Gemini"
+                                  title="Générer un title et une meta description SEO"
                                 >
                                   {generatingSeo ? "Génération…" : "Générer le SEO"}
                                 </Button>

@@ -231,7 +231,7 @@ export async function POST(request: Request) {
   } catch (err) {
     return NextResponse.json(
       {
-        error: `Erreur réseau Gemini : ${
+        error: `Erreur réseau du service de génération\u00a0: ${
           err instanceof Error ? err.message : "inconnue"
         }`,
       },
@@ -241,8 +241,9 @@ export async function POST(request: Request) {
 
   if (!geminiRes.ok) {
     const errText = await geminiRes.text().catch(() => "");
+    console.error(`[generate-image] Gemini ${geminiRes.status}:`, errText.slice(0, 500));
     return NextResponse.json(
-      { error: `Gemini ${geminiRes.status} : ${errText.slice(0, 200)}` },
+      { error: `Service de génération indisponible (${geminiRes.status}), réessayez.` },
       { status: 502 }
     );
   }
@@ -263,7 +264,7 @@ export async function POST(request: Request) {
   );
   if (!imagePart || !imagePart.inlineData?.data) {
     return NextResponse.json(
-      { error: "Gemini n'a pas renvoyé d'image (peut-être bloquée par les safety filters)." },
+      { error: "Aucune image renvoyée (sujet peut-être refusé par les filtres de sécurité)." },
       { status: 502 }
     );
   }

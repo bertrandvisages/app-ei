@@ -79,7 +79,7 @@ Réponds uniquement avec la citation, rien d'autre.`;
   } catch (err) {
     return NextResponse.json(
       {
-        error: `Erreur réseau Gemini : ${
+        error: `Erreur réseau du service de génération\u00a0: ${
           err instanceof Error ? err.message : "inconnue"
         }`,
       },
@@ -89,8 +89,9 @@ Réponds uniquement avec la citation, rien d'autre.`;
 
   if (!geminiRes.ok) {
     const errText = await geminiRes.text().catch(() => "");
+    console.error(`[generate-citation] Gemini ${geminiRes.status}:`, errText.slice(0, 500));
     return NextResponse.json(
-      { error: `Gemini ${geminiRes.status} : ${errText.slice(0, 200)}` },
+      { error: `Service de génération indisponible (${geminiRes.status}), réessayez.` },
       { status: 502 }
     );
   }
@@ -112,7 +113,7 @@ Réponds uniquement avec la citation, rien d'autre.`;
   if (!raw) {
     return NextResponse.json(
       {
-        error: `Gemini n'a pas renvoyé de texte (finishReason: ${
+        error: `Aucun texte renvoyé (finishReason: ${
           data.candidates?.[0]?.finishReason ?? "n/a"
         }).`,
       },
