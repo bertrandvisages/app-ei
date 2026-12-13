@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     if (!kw) return NextResponse.json({ error: "Mot-clé introuvable" }, { status: 404 });
 
     const setup = await loadSeoSetup(admin);
-    const brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw as unknown as SeoKeyword, (await latestGuide(admin, body.id))?.add ?? []);
+    const brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw as unknown as SeoKeyword, await latestGuide(admin, body.id));
 
     const { error: saveError } = await admin
       .from("seo_keywords")

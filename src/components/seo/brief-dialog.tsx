@@ -49,7 +49,7 @@ function briefAsText(b: Brief): string {
     `Lecteur${NB}: ${b.audience}`,
     `Format${NB}: ${b.format}`,
     `Angle${NB}: ${b.angle}`,
-    `Longueur conseillée${NB}: ${b.word_count} mots`,
+    `Longueur conseillée${NB}: environ ${b.word_count} mots${b.length_range ? ` (pages les mieux classées${NB}: ${b.length_range.from} à ${b.length_range.to} mots)` : ""}`,
     "",
     `Titre (H1)${NB}: ${b.title}`,
     `Title SEO${NB}: ${b.seo_title}`,
@@ -216,7 +216,18 @@ function BriefView({ brief: b }: { brief: Brief }) {
         ))}
         <div>
           <dt className="text-xs text-muted-foreground">Longueur conseillée</dt>
-          <dd>environ {fmtInt(b.word_count)}{NB}mots</dd>
+          <dd>
+            environ {fmtInt(b.word_count)}{NB}mots
+            {b.length_range ? (
+              <span className="block text-xs text-muted-foreground">
+                Pages les mieux classées{NB}: {fmtInt(b.length_range.from)} à {fmtInt(b.length_range.to)}{NB}mots
+              </span>
+            ) : (
+              <span className="block text-xs text-muted-foreground">
+                Estimation{NB}: elle sera mesurée sur les pages concurrentes à la première rédaction.
+              </span>
+            )}
+          </dd>
         </div>
       </dl>
 

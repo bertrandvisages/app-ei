@@ -16,7 +16,7 @@ import { containsVariantsExpression, gscFilterFor, splitAlternatives } from "@/l
 import type { SeoKeyword } from "@/lib/seo/keywords";
 import { geminiJson } from "@/lib/seo/gemini";
 import { typo } from "@/lib/seo/typo";
-import type { GuideTerm } from "@/lib/seo/serpmantics";
+import type { GuideSummary, GuideTerm, Range } from "@/lib/seo/serpmantics";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -36,6 +36,9 @@ export type Brief = {
   format: string;
   angle: string;
   word_count: number;
+  // Longueur mesurée sur les pages les mieux classées (analyse sémantique),
+  // quand elle existe : c'est elle qui fait foi, word_count en est déduit.
+  length_range?: Range;
   title: string;
   seo_title: string;
   meta_description: string;
@@ -282,6 +285,20 @@ ${candidates.map((c) => `- ${c.url} : ${c.title}`).join("\n")}
 Règles d'écriture : français impeccable, pas de tiret long ni de tiret moyen, pas d'anglicismes inutiles. Réponds uniquement en JSON.`;
 }
 
+// ------------------------------------------------------------------ longueur
+
+// Cible de longueur : au moins le bas de la fourchette des pages les mieux
+// classées (+5 %), plafonnée à 3 500 mots. Même règle pour la rédaction.
+export function targetWords(estimate: number, range: Range | null | undefined): number {
+  if (!range?.from) return estimate;
+  return Math.min(3500, Math.max(estimate, Math.round(range.from * 1.05)));
+}
+
+export function withLength<T extends { word_count: number }>(b: T, range: Range | null): T & { length_range?: Range } {
+  if (!range?.from) return b;
+  return { ...b, length_range: { from: range.from, to: range.to }, word_count: targetWords(b.word_count, range) };
+}
+
 // ------------------------------------------------------------------ typographie
 
 function cleanBrief(g: GeminiBrief, candidates: LinkCandidate[]): GeminiBrief {
@@ -318,8 +335,9 @@ export async function generateBrief(
   gsc: GscTarget | null,
   gscProblem: string | null,
   kw: SeoKeyword,
-  guideTerms: GuideTerm[] = []
+  guide: Pick<GuideSummary, "add" | "length"> | null = null
 ): Promise<Brief> {
+  const guideTerms: GuideTerm[] = guide?.add ?? [];
   let queries: BriefQuery[] = [];
   let pages: BriefPage[] = [];
   let problem = gsc ? null : gscProblem ?? "Search Console non configurée";
@@ -337,7 +355,7 @@ export async function generateBrief(
     generated_at: new Date().toISOString(),
     keyword: kw.label ?? kw.keyword,
     decision,
-    ...cleanBrief(g, candidates),
+    ...withLength(cleanBrief(g, candidates), guide?.length ?? null),
     data: { queries, pages, gsc_problem: problem, related_keywords: related, semantic_terms: Math.min(50, guideTerms.length) },
   };
 }

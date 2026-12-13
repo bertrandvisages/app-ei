@@ -12,7 +12,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSeoSetup } from "@/lib/seo/google";
 import { KEYWORD_COLUMNS, type SeoKeyword } from "@/lib/seo/keywords";
-import { generateBrief, type Brief } from "@/lib/seo/brief";
+import { generateBrief, targetWords, withLength, type Brief } from "@/lib/seo/brief";
 import { splitAlternatives } from "@/lib/seo/match";
 import { GEMINI_PRO, geminiJson } from "@/lib/seo/gemini";
 import { typo, typoHtml } from "@/lib/seo/typo";
@@ -360,12 +360,16 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
     if (!brief?.outline?.length) {
       await update(admin, draftId, { status: "writing", step: "Préparation du plan (moins d'une minute)" });
       const setup = await loadSeoSetup(admin);
-      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, guide.add);
+      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, guide);
       await admin.from("seo_keywords").update({ brief, brief_at: brief.generated_at }).eq("id", kw.id);
+    } else if (!brief.length_range && guide.length?.from) {
+      // Brief préparé avant l'analyse : on y reporte la longueur mesurée.
+      brief = withLength(brief, guide.length);
+      await admin.from("seo_keywords").update({ brief }).eq("id", kw.id);
     }
 
     // 3. Rédaction partie par partie
-    const target = Math.min(3500, Math.max(brief.word_count, Math.round(guide.length.from * 1.05)));
+    const target = targetWords(brief.word_count, guide.length);
     const n = brief.outline.length;
     const introWords = 150;
     const conclusionWords = 150;
