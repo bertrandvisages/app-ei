@@ -153,6 +153,8 @@ function sectionPrompt(ctx: {
   caution: string | null;
 }): string {
   const { brief, guide, kind, index, words, stillNeeded, written, caution } = ctx;
+  const ref = brief.decision?.action === "completer" ? brief.decision.page : null;
+  const focus = (ref && brief.focus_keyword?.trim()) || brief.keyword;
   const sec = kind === "section" ? brief.outline[index] : null;
   const plan = brief.outline.map((s, i) => `${i + 1}. ${s.h2}${s.h3.length ? ` (${s.h3.join(" ; ")})` : ""}`).join("\n");
   const competitors = guide.competitors
@@ -161,7 +163,7 @@ function sectionPrompt(ctx: {
     .join("\n");
   const task =
     kind === "intro"
-      ? `Écris l'INTRODUCTION (sans titre) : accroche concrète, problème du lecteur, ce que l'article va lui apprendre. Le mot-clé « ${brief.keyword} » apparaît dans la première phrase ou la deuxième.`
+      ? `Écris l'INTRODUCTION (sans titre) : accroche concrète, problème du lecteur, ce que l'article va lui apprendre. La requête « ${focus} » apparaît dans la première phrase ou la deuxième.${ref ? ` Place dans l'introduction le lien vers la page de référence <a href="${ref}">…</a> avec une ancre contenant « ${brief.keyword} ».` : ""}`
       : kind === "conclusion"
         ? `Écris la CONCLUSION (sans titre H2, il est ajouté automatiquement) : synthèse en quelques phrases ou une courte liste des points clés, puis une ouverture utile (prochaine étape pour le lecteur).`
         : `Écris le CONTENU de la partie « ${sec!.h2} » (le titre H2 est ajouté automatiquement, ne le répète pas).
@@ -170,7 +172,8 @@ ${sec!.h3.length ? `Sous-parties à traiter en <h3> : ${sec!.h3.join(" ; ")}` : 
 
   return `${STYLE}
 
-Tu rédiges un article sur le mot-clé « ${brief.keyword} ».
+Tu rédiges un article sur « ${focus} ».${ref ? `
+CET ARTICLE COMPLÈTE la page de référence du site ${ref} (sujet général : « ${brief.keyword} »). Ne refais PAS un article général sur ce sujet (pas de définition longue, pas de « tout comprendre ») : reste sur l'angle de l'article, et renvoie vers la page de référence pour les bases.` : ""}
 Titre : ${brief.title}
 Intention de recherche : ${brief.intent}
 Angle : ${brief.angle}
@@ -202,7 +205,7 @@ Si un chiffre précis est incertain, préfère une formulation prudente (« de l
 function optimizePrompt(brief: Brief, sectionHtml: string, needed: { expression: string; need: number }[], avoid: string[]): string {
   return `${STYLE}
 
-Voici une partie d'un article sur « ${brief.keyword} » (HTML). Réécris-la en y intégrant NATURELLEMENT ceux des termes suivants qui ont leur place dans cette partie, en ajoutant au besoin une ou deux phrases utiles. Garde le sens, la structure, les liens <a> existants et une longueur proche (+20 % maximum). Pas de bourrage : un terme qui n'a pas sa place ici doit être ignoré.
+Voici une partie d'un article sur « ${brief.focus_keyword?.trim() || brief.keyword} » (HTML). Réécris-la en y intégrant NATURELLEMENT ceux des termes suivants qui ont leur place dans cette partie, en ajoutant au besoin une ou deux phrases utiles. Garde le sens, la structure, les liens <a> existants et une longueur proche (+20 % maximum). Pas de bourrage : un terme qui n'a pas sa place ici doit être ignoré.
 
 Termes à renforcer :
 ${termsBlock(needed.slice(0, 30))}
@@ -214,6 +217,12 @@ Format de sortie (JSON) : html (mêmes balises autorisées : <p>, <h3>, <ul>, <o
 }
 
 // ------------------------------------------------------------------ tâche
+
+// Requête que vise réellement l'article.
+function subjectOf(brief: Brief, kw: SeoKeyword): string {
+  if (brief.decision?.action === "completer" && brief.focus_keyword?.trim()) return brief.focus_keyword.trim();
+  return splitAlternatives(kw.keyword)[0] ?? kw.keyword;
+}
 
 // Temps restant affiché à l'écran : ~45 s par partie rédigée, + le score.
 function remaining(partsLeft: number): string {
@@ -232,7 +241,10 @@ function needed(html: string, terms: GuideTerm[]) {
 }
 
 // Dernier guide CONTRÔLÉ pour ce mot-clé (moins de 90 jours), ou null.
-export async function latestGuide(admin: Admin, keywordId: string): Promise<GuideSummary | null> {
+const sameQuery = (g: GuideSummary, subject: string) =>
+  (g.requested ?? g.query).trim().toLowerCase() === subject.trim().toLowerCase();
+
+export async function latestGuide(admin: Admin, keywordId: string, subject?: string): Promise<GuideSummary | null> {
   const since = new Date(Date.now() - GUIDE_REUSE_DAYS * 86400_000).toISOString();
   const { data } = await admin
     .from("seo_drafts")
@@ -243,7 +255,7 @@ export async function latestGuide(admin: Admin, keywordId: string): Promise<Guid
     .order("created_at", { ascending: false })
     .limit(5);
   const guides = (data ?? []).map((r) => r.guide as GuideSummary);
-  return guides.find((g) => g.checked) ?? null;
+  return guides.find((g) => g.checked && (!subject || sameQuery(g, subject))) ?? null;
 }
 
 // Contrôle de pertinence : sur un mot-clé ambigu (« fip » = la radio), les
@@ -261,9 +273,9 @@ const CHECK_SCHEMA = {
   required: ["off_topic", "better_query", "relevant_competitors", "irrelevant_terms"],
 };
 
-async function checkGuide(guide: GuideSummary, kw: SeoKeyword) {
+async function checkGuide(guide: GuideSummary, kw: SeoKeyword, subject: string) {
   const prompt = `Site : « Le Non Coté », média français sur l'investissement non coté (private equity, dette privée, FCPI, FIP, fiscalité de l'épargne, gestion de patrimoine).
-Mot-clé visé : « ${kw.label ?? kw.keyword} »${kw.theme ? ` (thème : ${kw.theme})` : ""}.
+Mot-clé visé : « ${subject} »${kw.theme ? ` (thème : ${kw.theme})` : ""}.
 Une analyse des 10 premiers résultats Google pour la requête « ${guide.query} » a donné :
 
 PAGES (numérotées) :
@@ -284,7 +296,7 @@ Réponds en JSON :
   );
 }
 
-function applyCheck(guide: GuideSummary, c: Awaited<ReturnType<typeof checkGuide>>): GuideSummary {
+function applyCheck(guide: GuideSummary, c: Awaited<ReturnType<typeof checkGuide>>, subject: string): GuideSummary {
   const drop = new Set(c.irrelevant_terms.map((t) => t.trim().toLowerCase()));
   const keepIdx = new Set(c.relevant_competitors);
   return {
@@ -293,6 +305,7 @@ function applyCheck(guide: GuideSummary, c: Awaited<ReturnType<typeof checkGuide
     competitors: guide.competitors.filter((_, i) => keepIdx.has(i)),
     dropped: guide.add.filter((t) => drop.has(t.expression.toLowerCase())).map((t) => t.expression),
     checked: true,
+    requested: subject,
   };
 }
 
@@ -307,8 +320,8 @@ async function analyse(admin: Admin, draftId: string, query: string, label: stri
   );
 }
 
-export async function loadGuide(admin: Admin, draftId: string, kw: SeoKeyword): Promise<GuideSummary> {
-  const reuse = await latestGuide(admin, kw.id);
+export async function loadGuide(admin: Admin, draftId: string, kw: SeoKeyword, subject: string): Promise<GuideSummary> {
+  const reuse = await latestGuide(admin, kw.id, subject);
   if (reuse) {
     await update(admin, draftId, { status: "guide", step: "Analyse récente des pages concurrentes réutilisée", guide_id: reuse.id, guide: reuse });
     return reuse;
@@ -323,18 +336,18 @@ export async function loadGuide(admin: Admin, draftId: string, kw: SeoKeyword): 
     .not("guide", "is", null)
     .gte("created_at", new Date(Date.now() - GUIDE_REUSE_DAYS * 86400_000).toISOString())
     .order("created_at", { ascending: false })
-    .limit(1);
-  let guide = (prev?.[0]?.guide as GuideSummary | undefined) ?? null;
-  if (!guide) guide = await analyse(admin, draftId, splitAlternatives(kw.keyword)[0] ?? kw.keyword, "Analyse des pages concurrentes");
+    .limit(5);
+  let guide = ((prev ?? []).map((r) => r.guide as GuideSummary).find((g) => sameQuery(g, subject))) ?? null;
+  if (!guide) guide = await analyse(admin, draftId, subject, "Analyse des pages concurrentes");
 
   await update(admin, draftId, { status: "guide", step: "Contrôle de pertinence de l'analyse (quelques secondes)" });
-  let check = await checkGuide(guide, kw);
+  let check = await checkGuide(guide, kw, subject);
   if (check.off_topic && check.better_query.trim() && check.better_query.trim().toLowerCase() !== guide.query.toLowerCase()) {
     // Analyse hors sujet (homonyme) : une seule relance avec la requête précisée.
     guide = await analyse(admin, draftId, check.better_query.trim(), `Résultats hors sujet, nouvelle analyse sur «\u00a0${check.better_query.trim()}\u00a0»`);
-    check = await checkGuide(guide, kw);
+    check = await checkGuide(guide, kw, subject);
   }
-  const checked = applyCheck(guide, check);
+  const checked = applyCheck(guide, check, subject);
   await update(admin, draftId, { guide: checked, guide_id: checked.id });
   return checked;
 }
@@ -351,18 +364,20 @@ export async function runDraft(draftId: string, keywordId: string): Promise<void
     if (!kwRow) throw new Error("Mot-clé introuvable");
     const kw = kwRow as unknown as SeoKeyword & { brief: Brief | null };
 
-    // 1. Guide d'analyse sémantique (termes, longueur, plans concurrents)
-    const guide = await loadGuide(admin, draftId, kw);
-    const terms = guide.add.slice(0, 80);
-
-    // 2. Brief (réutilisé, sinon généré avec les termes du guide)
+    // 1. Brief (réutilisé, sinon généré)
     let brief = kw.brief;
     if (!brief?.outline?.length) {
       await update(admin, draftId, { status: "writing", step: "Préparation du plan (moins d'une minute)" });
       const setup = await loadSeoSetup(admin);
-      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, guide);
+      brief = await generateBrief(admin, setup.gsc, setup.problems.gsc ?? null, kw, await latestGuide(admin, kw.id));
       await admin.from("seo_keywords").update({ brief, brief_at: brief.generated_at }).eq("id", kw.id);
-    } else if (!brief.length_range && guide.length?.from) {
+    }
+
+    // 2. Analyse sémantique de la requête réellement visée : la requête
+    //    précise d'un dossier complémentaire, sinon le mot-clé principal.
+    const guide = await loadGuide(admin, draftId, kw, subjectOf(brief, kw));
+    const terms = guide.add.slice(0, 80);
+    if (!brief.length_range && guide.length?.from) {
       // Brief préparé avant l'analyse : on y reporte la longueur mesurée.
       brief = withLength(brief, guide.length);
       await admin.from("seo_keywords").update({ brief }).eq("id", kw.id);

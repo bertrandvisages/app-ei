@@ -39,11 +39,24 @@ function Field({ label, value, max }: { label: string; value: string; max?: numb
   );
 }
 
+const DECISION_LABEL: Record<Brief["decision"]["action"], string> = {
+  creer: "Créer un nouveau contenu",
+  enrichir: "Enrichir le contenu existant",
+  completer: "Écrire un dossier complémentaire",
+};
+
+const DECISION_STYLE: Record<Brief["decision"]["action"], string> = {
+  creer: "border-emerald-300 bg-emerald-50 text-emerald-950",
+  enrichir: "border-amber-300 bg-amber-50 text-amber-950",
+  completer: "border-sky-300 bg-sky-50 text-sky-950",
+};
+
 function briefAsText(b: Brief): string {
   const lines = [
     `BRIEF${NB}: ${b.keyword}`,
     "",
-    `${b.decision.action === "creer" ? "Créer un contenu" : "Enrichir la page existante"}${NB}: ${b.decision.reason}`,
+    `${DECISION_LABEL[b.decision.action]}${NB}: ${b.decision.reason}`,
+    ...(b.focus_keyword ? [`Requête visée par le dossier${NB}: ${b.focus_keyword}`] : []),
     "",
     `Intention${NB}: ${b.intent}`,
     `Lecteur${NB}: ${b.audience}`,
@@ -183,21 +196,20 @@ export function BriefDialog({ keywordId, label, onClose }: { keywordId: string; 
 }
 
 function BriefView({ brief: b }: { brief: Brief }) {
-  const enrich = b.decision.action === "enrichir";
+  const d = b.decision;
   return (
     <div className="space-y-6">
-      <div
-        className={
-          enrich
-            ? "rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
-            : "rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-950"
-        }
-      >
-        <p className="font-medium">{enrich ? "Enrichir la page existante" : "Créer un nouveau contenu"}</p>
-        <p>{b.decision.reason}</p>
-        {enrich && b.decision.page && (
-          <a href={b.decision.page} target="_blank" rel="noreferrer" className="underline">
-            Ouvrir {shortPath(b.decision.page)}
+      <div className={`rounded-lg border px-3 py-2 text-sm ${DECISION_STYLE[d.action]}`}>
+        <p className="font-medium">{DECISION_LABEL[d.action]}</p>
+        <p>{d.reason}</p>
+        {d.action === "completer" && b.focus_keyword && (
+          <p className="mt-1">
+            Requête visée par le dossier{NB}: <strong>{b.focus_keyword}</strong>
+          </p>
+        )}
+        {d.page && (
+          <a href={d.page} target="_blank" rel="noreferrer" className="underline">
+            {d.action === "completer" ? "Voir la page de référence" : "Ouvrir"} {shortPath(d.page)}
           </a>
         )}
       </div>

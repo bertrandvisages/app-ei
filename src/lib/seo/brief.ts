@@ -12,7 +12,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { addDays, gscQuery, isoDate, type GscTarget } from "@/lib/seo/google";
-import { containsVariantsExpression, gscFilterFor, splitAlternatives } from "@/lib/seo/match";
+import { canonical, containsVariantsExpression, gscFilterFor, splitAlternatives } from "@/lib/seo/match";
 import type { SeoKeyword } from "@/lib/seo/keywords";
 import { geminiJson } from "@/lib/seo/gemini";
 import { typo } from "@/lib/seo/typo";
@@ -30,7 +30,14 @@ export type Brief = {
   generated_at: string;
   keyword: string;
   // Calculé : enrichir la page existante, ou créer un contenu.
-  decision: { action: "creer" | "enrichir"; page: string | null; reason: string };
+  // creer : aucun contenu du site sur ce sujet ;
+  // enrichir : un dossier ou une opinion se positionne déjà, on le complète ;
+  // completer : une page de référence (page fixe du site) traite déjà le sujet,
+  //   on écrit un dossier sur un angle voisin qui la renforce par ses liens
+  //   au lieu de la concurrencer.
+  decision: { action: "creer" | "enrichir" | "completer"; page: string | null; reason: string };
+  // Requête précise visée par un dossier complémentaire (vide sinon).
+  focus_keyword?: string;
   intent: string;
   audience: string;
   format: string;
@@ -155,32 +162,86 @@ async function relatedKeywords(admin: Admin, kw: SeoKeyword): Promise<string[]> 
 
 const pos = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 
-function decide(kw: SeoKeyword, pages: BriefPage[]): Brief["decision"] {
-  const d = decideRaw(kw, pages);
+function decide(kw: SeoKeyword, pages: BriefPage[], candidates: LinkCandidate[]): Brief["decision"] {
+  const d = decideRaw(kw, pages, candidates);
   return { ...d, reason: typo(d.reason) };
 }
 
-function decideRaw(kw: SeoKeyword, pages: BriefPage[]): Brief["decision"] {
+const absolute = (url: string) => (url.startsWith("http") ? url : `${PUBLIC_SITE}${url.startsWith("/") ? "" : "/"}${url}`);
+const pathOf = (url: string) => {
+  try {
+    return new URL(absolute(url)).pathname;
+  } catch {
+    return url;
+  }
+};
+// Dossiers et opinions se modifient dans l'éditeur habituel ; les pages fixes
+// (Contenu des pages) sont lourdes à retravailler.
+const isArticle = (url: string) => /^\/(dossiers|opinion)\/[^/]+/.test(pathOf(url));
+
+// La page est-elle LA page du sujet ? Son adresse reprend tous les mots du
+// mot-clé (« /capital-investissement/ » pour « capital-investissement »).
+function isSubjectPage(url: string, kw: SeoKeyword): boolean {
+  const slug = canonical(pathOf(url).replace(/\//g, " ").replace(/-/g, " "));
+  const slugList = slug.split(" ").filter((w) => w.length > 1 && !["dossiers", "opinion"].includes(w));
+  const slugWords = new Set(slugList);
+  return splitAlternatives(kw.keyword).some((alt) => {
+    const words = canonical(alt).split(" ").filter((w) => w.length > 1);
+    // L'adresse reprend tous les mots du mot-clé ET n'en dit guère plus (un
+    // titre long qui contient « fonds » n'est pas LA page des fonds).
+    return words.length > 0 && words.every((w) => slugWords.has(w)) && slugList.length <= words.length + 2;
+  });
+}
+
+function decideRaw(kw: SeoKeyword, pages: BriefPage[], candidates: LinkCandidate[]): Brief["decision"] {
   const best = pages[0];
-  if (best && best.position <= 30) {
-    return {
-      action: "enrichir",
-      page: best.url,
-      reason: `Google montre déjà ${best.url} sur ce mot-clé (position ${pos(best.position)}). Une nouvelle page la concurrencerait : il vaut mieux l'enrichir avec ce brief.`,
-    };
-  }
+
+  // 1. Page visée désignée dans le tableau.
   if (kw.target_url) {
+    return isArticle(kw.target_url)
+      ? {
+          action: "enrichir",
+          page: absolute(kw.target_url),
+          reason: `Le tableau désigne ${kw.target_url} comme page visée : c'est ce contenu qu'il faut enrichir avec ce brief.`,
+        }
+      : {
+          action: "completer",
+          page: absolute(kw.target_url),
+          reason: `Le tableau désigne ${kw.target_url} comme page visée. Plutôt que de la retravailler, ce dossier prend un angle voisin et la renforce par ses liens.`,
+        };
+  }
+
+  // 2. Une page du site se positionne déjà bien, ou c'est la page du sujet.
+  if (best && (best.position <= 30 || isSubjectPage(best.url, kw))) {
+    if (isArticle(best.url)) {
+      return {
+        action: "enrichir",
+        page: best.url,
+        reason: `Google montre déjà ${best.url} sur ce mot-clé (position ${pos(best.position)}). Une nouvelle page la concurrencerait : il vaut mieux l'enrichir avec ce brief.`,
+      };
+    }
     return {
-      action: "enrichir",
-      page: kw.target_url,
-      reason: `Le tableau désigne ${kw.target_url} comme page visée : c'est elle qu'il faut travailler avec ce brief.`,
+      action: "completer",
+      page: best.url,
+      reason: `${best.url} est déjà la page du site sur ce sujet (position ${pos(best.position)}). Un second article sur le même sujet la concurrencerait : ce dossier traite un angle voisin et renvoie vers elle pour la faire remonter.`,
     };
   }
+
+  // 3. Une page fixe du site porte ce sujet, même si elle ne ressort pas encore.
+  const subject = candidates.find((c) => c.kind === "page" && isSubjectPage(c.url, kw));
+  if (subject) {
+    return {
+      action: "completer",
+      page: subject.url,
+      reason: `${subject.url} est déjà la page du site sur ce sujet. Un second article sur le même sujet la concurrencerait : ce dossier traite un angle voisin et renvoie vers elle pour la faire remonter.`,
+    };
+  }
+
   return {
     action: "creer",
     page: null,
     reason: best
-      ? `Seule ${best.url} ressort, trop loin (position ${pos(best.position)}) : un contenu dédié a sa place.`
+      ? `Seule ${best.url} ressort, loin (position ${pos(best.position)}) et sur un autre sujet : un contenu dédié a sa place.`
       : "Aucune page du site ne ressort sur ce mot-clé : un contenu dédié a sa place.",
   };
 }
@@ -195,6 +256,7 @@ const SCHEMA = {
     format: { type: "string" },
     angle: { type: "string" },
     word_count: { type: "integer" },
+    focus_keyword: { type: "string" },
     title: { type: "string" },
     seo_title: { type: "string" },
     meta_description: { type: "string" },
@@ -224,7 +286,7 @@ const SCHEMA = {
     },
   },
   required: [
-    "intent", "audience", "format", "angle", "word_count", "title", "seo_title", "meta_description",
+    "intent", "audience", "format", "angle", "word_count", "focus_keyword", "title", "seo_title", "meta_description",
     "excerpt", "outline", "questions", "terms", "avoid", "internal_links",
   ],
 };
@@ -256,7 +318,13 @@ Prépare un BRIEF pour un rédacteur DÉBUTANT en SEO, sur le mot-clé « ${kw.l
 
 ${facts.join("\n")}
 
-DÉCISION (déjà prise, ne la remets pas en cause) : ${decision.action === "enrichir" ? `enrichir la page existante ${decision.page}` : "créer un nouveau contenu"}.
+DÉCISION (déjà prise, ne la remets pas en cause) : ${
+    decision.action === "enrichir"
+      ? `enrichir le contenu existant ${decision.page}.`
+      : decision.action === "completer"
+        ? `le site a déjà une PAGE DE RÉFÉRENCE sur ce sujet : ${decision.page}. Il ne faut SURTOUT PAS écrire un second article général sur « ${kw.label ?? kw.keyword} » (définition, « tout comprendre », guide complet), qui la concurrencerait. Écris le brief d'un DOSSIER COMPLÉMENTAIRE sur un angle voisin et précis (sous-sujet, public particulier, cas pratique, comparaison, question fréquente), choisi de préférence parmi les recherches réelles ci-dessous. Le dossier renvoie vers la page de référence (lien dès l'introduction, ancre contenant « ${kw.label ?? kw.keyword} »).`
+        : "créer un nouveau contenu."
+  }
 
 RECHERCHES RÉELLES DES INTERNAUTES qui contiennent ce mot-clé (Search Console, 90 jours, par impressions décroissantes) :
 ${queries.length ? queries.map((q) => `- ${q.query} (${Math.round(q.impressions)} impressions)`).join("\n") : "(aucune donnée : le site n'apparaît pas encore sur ces recherches ; appuie-toi sur ta connaissance du sujet)"}
@@ -272,6 +340,7 @@ ${candidates.map((c) => `- ${c.url} : ${c.title}`).join("\n")}
 - format : le format adapté (guide complet, définition, comparatif, liste, FAQ…) et pourquoi, en une phrase.
 - angle : l'angle éditorial qui distingue le contenu, en une ou deux phrases.
 - word_count : longueur conseillée en mots (nombre entier réaliste pour couvrir le sujet).
+- focus_keyword : ${decision.action === "completer" ? "la requête précise (3 à 7 mots) visée par ce dossier complémentaire, différente du mot-clé principal ; title, H1 et plan sont construits pour elle" : "chaîne vide"}.
 - title : titre H1 accrocheur et clair, contenant le mot-clé.
 - seo_title : balise title, 60 caractères maximum, mot-clé au début si possible.
 - meta_description : 150 caractères maximum, incitative, contenant le mot-clé.
@@ -283,6 +352,34 @@ ${candidates.map((c) => `- ${c.url} : ${c.title}`).join("\n")}
 - internal_links : 3 à 6 liens internes pertinents (url exacte de la liste, texte d'ancre naturel, why = où et pourquoi le placer).
 
 Règles d'écriture : français impeccable, pas de tiret long ni de tiret moyen, pas d'anglicismes inutiles. Réponds uniquement en JSON.`;
+}
+
+// ------------------------------------------------------------------ dossier complémentaire
+
+// Le lien vers la page de référence est obligatoire dans un dossier
+// complémentaire (c'est lui qui la fait remonter).
+function withReference<T extends { internal_links: Brief["internal_links"]; focus_keyword?: string }>(
+  b: T,
+  decision: Brief["decision"],
+  kw: SeoKeyword
+): T {
+  if (decision.action !== "completer" || !decision.page) return { ...b, focus_keyword: "" };
+  const ref = decision.page.replace(/\/+$/, "");
+  const has = b.internal_links.some((l) => l.url.replace(/\/+$/, "") === ref);
+  return {
+    ...b,
+    focus_keyword: (b.focus_keyword ?? "").trim(),
+    internal_links: has
+      ? b.internal_links
+      : [
+          {
+            url: decision.page,
+            anchor: kw.label ?? kw.keyword,
+            why: typo("Page de référence du sujet : à citer dès l'introduction, c'est ce lien qui la fait remonter."),
+          },
+          ...b.internal_links,
+        ],
+  };
 }
 
 // ------------------------------------------------------------------ longueur
@@ -311,6 +408,7 @@ function cleanBrief(g: GeminiBrief, candidates: LinkCandidate[]): GeminiBrief {
     format: t(g.format),
     angle: t(g.angle),
     word_count: Math.max(300, Math.min(5000, Math.round(Number(g.word_count) || 1200))),
+    focus_keyword: String(g.focus_keyword ?? "").trim(),
     title: t(g.title),
     seo_title: t(g.seo_title),
     meta_description: t(g.meta_description),
@@ -349,13 +447,13 @@ export async function generateBrief(
     }
   }
   const [candidates, related] = await Promise.all([linkCandidates(admin), relatedKeywords(admin, kw)]);
-  const decision = decide(kw, pages);
+  const decision = decide(kw, pages, candidates);
   const g = await geminiJson<GeminiBrief>(buildPrompt({ kw, decision, queries, related, candidates, guideTerms }), SCHEMA);
   return {
     generated_at: new Date().toISOString(),
     keyword: kw.label ?? kw.keyword,
     decision,
-    ...withLength(cleanBrief(g, candidates), guide?.length ?? null),
+    ...withReference(withLength(cleanBrief(g, candidates), guide?.length ?? null), decision, kw),
     data: { queries, pages, gsc_problem: problem, related_keywords: related, semantic_terms: Math.min(50, guideTerms.length) },
   };
 }
