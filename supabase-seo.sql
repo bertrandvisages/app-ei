@@ -140,3 +140,15 @@ alter table public.seo_keywords
   -- Nombre de pages du site qui ressortent sur ce mot-clé (> 1 = risque de
   -- cannibalisation : deux contenus se concurrencent).
   add column if not exists ranking_pages         integer;
+
+-- ---------------------------------------------------------------------------
+-- v5 : brief de contenu par mot-clé (généré par Gemini à partir de Search
+-- Console, du tableau de mots-clés et des pages du site). Rejouable.
+-- ---------------------------------------------------------------------------
+
+alter table public.seo_keywords
+  add column if not exists brief        jsonb,        -- dernier brief généré
+  add column if not exists brief_at     timestamptz,  -- date de génération
+  -- Termes collés depuis l'outil d'analyse sémantique (facultatif), réutilisés
+  -- à chaque régénération.
+  add column if not exists brief_terms  text;

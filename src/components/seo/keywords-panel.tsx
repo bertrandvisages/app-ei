@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { Delta, LineChart, Sparkline } from "@/components/seo/charts";
 import { ImportDialog } from "@/components/seo/import-dialog";
+import { BriefDialog } from "@/components/seo/brief-dialog";
 import { SetupNotice } from "@/components/seo/setup-notice";
 import { useSeoFetch } from "@/components/seo/use-seo-fetch";
 import { fmtDateTime, fmtInt, fmtPct, fmtPos, relDelta, samePage, shortPath } from "@/lib/seo/format";
@@ -80,6 +81,7 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
   const [section, setSection] = useState(ALL);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<KwItem | null>(null);
+  const [briefFor, setBriefFor] = useState<KwItem | null>(null);
 
   const all = useMemo(() => data?.keywords ?? [], [data]);
   const themes = useMemo(() => [...new Set(all.map((k) => k.theme).filter(Boolean) as string[])].sort(), [all]);
@@ -287,6 +289,9 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
                     <Sparkline values={k.series.map((s) => s.position)} />
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
+                    <Button variant="ghost" size="sm" onClick={() => setBriefFor(k)} title="Ce qu'il faut écrire pour ce mot-clé">
+                      Brief
+                    </Button>
                     <Button variant="ghost" size="sm" onClick={() => setDetailId(k.id)}>
                       Détail
                     </Button>
@@ -312,6 +317,8 @@ export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => 
           }}
         />
       )}
+
+      {briefFor && <BriefDialog keywordId={briefFor.id} label={labelOf(briefFor)} onClose={() => setBriefFor(null)} />}
 
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} existing={all.map((k) => k.keyword)} onImported={reload} />
 

@@ -100,6 +100,13 @@ export function gscFilterFor(
   return { operator: "includingRegex", expression: match === "contains" ? group : `^${group}$` };
 }
 
+// Regex RE2 « la requête CONTIENT le mot-clé », en tolérant les variantes
+// (accents, tirets, pluriel). Sert au brief : toutes les recherches réelles
+// autour du mot-clé (« fcpi definition » → « fcpi definition et avantages »).
+export function containsVariantsExpression(keyword: string): string {
+  return `(?:${splitAlternatives(keyword).map(variantPattern).join("|")})`;
+}
+
 // Forme canonique pour repérer deux mots-clés qui visent les mêmes requêtes
 // (« sociétés de capital risque » ≈ « société de capital-risque »).
 export function canonical(text: string): string {

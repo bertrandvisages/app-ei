@@ -21,6 +21,7 @@ import { createClient } from "@/lib/supabase/client";
 import { generateSlug } from "@/lib/slug";
 import { THEMES, SUJETS, themeLabel, sujetLabel } from "@/lib/taxonomy";
 import { toast } from "sonner";
+import { DOSSIER_PREFILL_KEY } from "@/lib/seo/brief-html";
 
 // Pour afficher a l'editeur l'URL que produira le slug qu'il tape.
 const PUBLIC_SITE = "https://www.lenoncote.fr";
@@ -197,6 +198,26 @@ export default function DossiersPage() {
   const [newExcerpt, setNewExcerpt] = useState("");
   const [newTheme, setNewTheme] = useState("");
   const [newSujet, setNewSujet] = useState("");
+
+  // Pré-remplissage depuis le brief SEO (« Créer le dossier à partir du brief »).
+  useEffect(() => {
+    let raw: string | null = null;
+    try {
+      raw = sessionStorage.getItem(DOSSIER_PREFILL_KEY);
+      sessionStorage.removeItem(DOSSIER_PREFILL_KEY);
+    } catch {}
+    if (!raw) return;
+    try {
+      const p = JSON.parse(raw) as Partial<Record<"title" | "content" | "seo_title" | "seo_description" | "excerpt", string>>;
+      setNewTitle(p.title ?? "");
+      setNewContent(p.content ?? "");
+      setNewSeoTitle(p.seo_title ?? "");
+      setNewSeoDesc(p.seo_description ?? "");
+      setNewExcerpt(p.excerpt ?? "");
+      setShowForm(true);
+      toast.info("Dossier pré-rempli avec le brief\u00a0: remplacez chaque «\u00a0À rédiger\u00a0» par votre texte.");
+    } catch {}
+  }, []);
 
   useEffect(() => {
     async function load() {
