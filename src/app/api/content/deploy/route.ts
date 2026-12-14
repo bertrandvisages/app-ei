@@ -60,10 +60,10 @@ async function listPending(
     let zq = supabase.from("site_zones").select("page, updated_at");
     if (lastDeployAt) zq = zq.gt("updated_at", lastDeployAt);
     const z = await zq;
-    const byPage = new Map<string, { zones: number; last: string }>();
+    const byPage = new Map<string, { last: string }>();
     for (const row of (z.data ?? []) as { page: string; updated_at: string }[]) {
-      const cur = byPage.get(row.page) ?? { zones: 0, last: row.updated_at };
-      byPage.set(row.page, { zones: cur.zones + 1, last: row.updated_at > cur.last ? row.updated_at : cur.last });
+      const cur = byPage.get(row.page)?.last ?? row.updated_at;
+      byPage.set(row.page, { last: row.updated_at > cur ? row.updated_at : cur });
     }
     const fmt = (iso: string) => {
       const parts = new Intl.DateTimeFormat("fr-FR", {
@@ -82,7 +82,9 @@ async function listPending(
       items.push({
         kind: "Page",
         label,
-        detail: `modifiée le ${date}, ${info.zones}\u00a0zone${info.zones > 1 ? "s" : ""}`,
+        // Pas de nombre de zones : les enregistrements d'avant le 14 déc. 2026
+        // réécrivaient toutes les zones de la page, le chiffre serait faux.
+        detail: `modifiée le ${date}`,
       });
       count += 1;
     }
