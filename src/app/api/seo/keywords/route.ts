@@ -9,7 +9,7 @@ import {
   fetchDailyRows,
   KEYWORD_COLUMNS,
   normalizeKeyword,
-  requireAdmin,
+  requireSeo,
   syncKeyword,
   type MatchType,
   type SeoKeyword,
@@ -74,7 +74,7 @@ function editorialPatch(body: Record<string, unknown>): Record<string, unknown> 
 
 export async function GET(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
 
     const url = new URL(request.url);
@@ -141,7 +141,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
 
     let body: Record<string, unknown>;
@@ -203,7 +203,7 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
 
     let body: Record<string, unknown>;
@@ -277,7 +277,7 @@ export async function PUT(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
 
     const id = new URL(request.url).searchParams.get("id");

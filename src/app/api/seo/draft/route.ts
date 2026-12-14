@@ -1,6 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { currentUserId, requireAdmin } from "@/lib/seo/keywords";
+import { currentUserId, requireSeo } from "@/lib/seo/keywords";
 import { runDraft, STALE_MINUTES, type DraftRow } from "@/lib/seo/draft";
 import { serpmanticsConfigured } from "@/lib/seo/serpmantics";
 import { publicError } from "@/lib/seo/public-error";
@@ -33,7 +33,7 @@ function withStale(row: DraftRow | null): DraftRow | null {
 
 export async function GET(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
     const keyword = new URL(request.url).searchParams.get("keyword");
     if (!keyword) return NextResponse.json({ error: "keyword requis" }, { status: 400 });
@@ -55,7 +55,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
     if (!serpmanticsConfigured()) {
       return NextResponse.json(

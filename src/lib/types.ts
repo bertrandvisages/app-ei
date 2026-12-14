@@ -1,5 +1,5 @@
 export type ArticleStatus = "draft" | "valide" | "publie" | "rejete";
-export type UserRole = "admin" | "editeur";
+export type UserRole = "admin" | "seo" | "editeur";
 
 export interface Profile {
   id: string;

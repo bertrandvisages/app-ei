@@ -1,5 +1,6 @@
 "use client";
 
+import { ROLES, ROLE_LABELS } from "@/lib/roles";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -16,7 +17,33 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import type { Profile } from "@/lib/types";
+import type { Profile, UserRole } from "@/lib/types";
+
+const ROLE_HELP: Record<UserRole, string> = {
+  editeur: "Dossiers, opinions, auteurs, pages, messages.",
+  seo: "Éditeur + module SEO (mots-clés, Search Console, Analytics, rédaction assistée).",
+  admin: "Tout, dont les utilisateurs et les comptes Google.",
+};
+
+function RoleSelect({ id, value, onChange }: { id?: string; value: UserRole; onChange: (r: UserRole) => void }) {
+  return (
+    <div className="space-y-1">
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value as UserRole)}
+        className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+      >
+        {ROLES.map((r) => (
+          <option key={r} value={r}>
+            {ROLE_LABELS[r]}
+          </option>
+        ))}
+      </select>
+      <p className="text-xs text-muted-foreground">{ROLE_HELP[value]}</p>
+    </div>
+  );
+}
 
 export function UsersManager({
   profiles: initialProfiles,
@@ -29,20 +56,22 @@ export function UsersManager({
   const [showForm, setShowForm] = useState(false);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [newUser, setNewUser] = useState({
+  const [newUser, setNewUser] = useState<{ email: string; password: string; fullName: string; role: UserRole }>({
     email: "",
     password: "",
     fullName: "",
+    role: "editeur",
   });
 
   // Edition en place : on garde editingId + editData (les champs en cours
   // de modification). Le password est intentionnellement vide par defaut —
   // saisir une valeur signifie "remplacer", laisser vide = pas de changement.
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editData, setEditData] = useState({
+  const [editData, setEditData] = useState<{ email: string; fullName: string; password: string; role: UserRole }>({
     email: "",
     fullName: "",
     password: "",
+    role: "editeur",
   });
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -81,9 +110,9 @@ export function UsersManager({
         throw new Error(data.error || `Erreur HTTP ${res.status}`);
       }
 
-      toast.success("Éditeur créé");
+      toast.success("Utilisateur créé");
       setShowForm(false);
-      setNewUser({ email: "", password: "", fullName: "" });
+      setNewUser({ email: "", password: "", fullName: "", role: "editeur" });
       await refetch();
     } catch (err) {
       toast.error(
@@ -99,12 +128,13 @@ export function UsersManager({
       email: profile.email,
       fullName: profile.full_name || "",
       password: "",
+      role: profile.role,
     });
   };
 
   const cancelEdit = () => {
     setEditingId(null);
-    setEditData({ email: "", fullName: "", password: "" });
+    setEditData({ email: "", fullName: "", password: "", role: "editeur" });
   };
 
   const handleSaveEdit = async () => {
@@ -119,6 +149,7 @@ export function UsersManager({
           email: editData.email,
           fullName: editData.fullName,
           password: editData.password, // string vide = pas de changement cote API
+          role: editData.role,
         }),
       });
       const text = await res.text();
@@ -132,8 +163,8 @@ export function UsersManager({
 
       toast.success(
         editData.password
-          ? "Éditeur mis à jour (mot de passe inclus)"
-          : "Éditeur mis à jour"
+          ? "Utilisateur mis à jour (mot de passe inclus)"
+          : "Utilisateur mis à jour"
       );
       cancelEdit();
       await refetch();
@@ -169,7 +200,7 @@ export function UsersManager({
         throw new Error(data.error || `Erreur HTTP ${res.status}`);
       }
 
-      toast.success("Éditeur supprimé");
+      toast.success("Utilisateur supprimé");
       // Mise à jour optimiste + refetch en arrière-plan
       setProfiles((prev) => prev.filter((p) => p.id !== profile.id));
       refetch();
@@ -186,14 +217,14 @@ export function UsersManager({
     <div className="space-y-4">
       <div className="flex justify-end">
         <Button onClick={() => setShowForm(!showForm)}>
-          {showForm ? "Annuler" : "Ajouter un éditeur"}
+          {showForm ? "Annuler" : "Ajouter un utilisateur"}
         </Button>
       </div>
 
       {showForm && (
         <Card>
           <CardHeader>
-            <CardTitle>Nouvel éditeur</CardTitle>
+            <CardTitle>Nouvel utilisateur</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreateUser} className="space-y-4">
@@ -224,6 +255,10 @@ export function UsersManager({
                 </div>
               </div>
               <div className="space-y-2">
+                <Label htmlFor="role">Rôle</Label>
+                <RoleSelect id="role" value={newUser.role} onChange={(role) => setNewUser({ ...newUser, role })} />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="password">Mot de passe</Label>
                 <Input
                   id="password"
@@ -239,7 +274,7 @@ export function UsersManager({
               </div>
               <div className="flex justify-end">
                 <Button type="submit" disabled={creating}>
-                  {creating ? "Création..." : "Créer l'éditeur"}
+                  {creating ? "Création..." : "Créer l'utilisateur"}
                 </Button>
               </div>
             </form>
@@ -262,7 +297,7 @@ export function UsersManager({
             {profiles.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                  Aucun éditeur pour le moment.
+                  Aucun utilisateur pour le moment.
                 </TableCell>
               </TableRow>
             ) : (
@@ -277,11 +312,9 @@ export function UsersManager({
                       </TableCell>
                       <TableCell>{profile.email}</TableCell>
                       <TableCell>
-                        {isMe ? (
-                          <Badge>Admin</Badge>
-                        ) : (
-                          <Badge variant="secondary">Éditeur</Badge>
-                        )}
+                        <Badge variant={profile.role === "editeur" ? "secondary" : profile.role === "seo" ? "outline" : "default"}>
+                          {ROLE_LABELS[profile.role] ?? profile.role}
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {new Date(profile.created_at).toLocaleDateString("fr-FR")}
@@ -346,6 +379,13 @@ export function UsersManager({
                                   placeholder="email@exemple.com"
                                 />
                               </div>
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-xs">Rôle</Label>
+                              <RoleSelect
+                                value={editData.role}
+                                onChange={(role) => setEditData((prev) => ({ ...prev, role }))}
+                              />
                             </div>
                             <div className="space-y-2">
                               <Label className="text-xs">

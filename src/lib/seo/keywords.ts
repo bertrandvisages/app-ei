@@ -1,3 +1,4 @@
+import { canSeo } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -75,9 +76,9 @@ export type DailyRow = {
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-// Contrôle commun aux routes SEO : utilisateur connecté ET admin.
+// Contrôle commun aux routes SEO : utilisateur connecté ET rôle autorisé.
 // Renvoie une NextResponse d'erreur, ou null si l'accès est autorisé.
-export async function requireAdmin(): Promise<NextResponse | null> {
+async function requireRole(allowed: (role: string | undefined) => boolean): Promise<NextResponse | null> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return NextResponse.json({ error: "Configuration serveur incomplète." }, { status: 500 });
   }
@@ -91,11 +92,17 @@ export async function requireAdmin(): Promise<NextResponse | null> {
     .select("role")
     .eq("id", user.id)
     .single();
-  if (profile?.role !== "admin") {
+  if (!allowed(profile?.role)) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
   return null;
 }
+
+// Module SEO : admin ou éditeur SEO.
+export const requireSeo = () => requireRole(canSeo);
+
+// Comptes Google (connexion, choix des propriétés) : admin seulement.
+export const requireAdmin = () => requireRole((r) => r === "admin");
 
 export async function currentUserId(): Promise<string | null> {
   const supabase = await createClient();

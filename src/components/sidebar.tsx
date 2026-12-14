@@ -1,5 +1,6 @@
 "use client";
 
+import { canSeo } from "@/lib/roles";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -19,8 +20,8 @@ const navigation = [
 ];
 
 const adminNavigation = [
-  { name: "SEO", href: "/dashboard/seo", icon: ChartIcon },
-  { name: "Utilisateurs", href: "/dashboard/utilisateurs", icon: UsersIcon },
+  { name: "SEO", href: "/dashboard/seo", icon: ChartIcon, seo: true },
+  { name: "Utilisateurs", href: "/dashboard/utilisateurs", icon: UsersIcon, seo: false },
 ];
 
 export function Sidebar({ profile }: { profile: Profile }) {
@@ -110,14 +111,14 @@ export function Sidebar({ profile }: { profile: Profile }) {
           );
         })}
 
-        {profile.role === "admin" && (
+        {canSeo(profile.role) && (
           <>
             <div className="pt-6 pb-2">
               <p className="px-3 text-[10px] font-semibold text-gray-500 uppercase tracking-widest">
-                Administration
+                {profile.role === "admin" ? "Administration" : "Référencement"}
               </p>
             </div>
-            {adminNavigation.map((item) => {
+            {adminNavigation.filter((item) => profile.role === "admin" || item.seo).map((item) => {
               const isActive = pathname.startsWith(item.href);
               return (
                 <Link

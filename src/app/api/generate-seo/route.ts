@@ -1,10 +1,11 @@
+import { canSeo } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 const MODEL = "gemini-2.5-flash";
 
 // Génère un titre SEO et une meta description à partir du titre et du contenu
-// d'un dossier ou d'une opinion. Réservé aux admins.
+// d'un dossier ou d'une opinion. Réservé aux admins et éditeurs SEO.
 //
 // Body : { title: string, content?: string, type?: 'dossier' | 'opinion' }
 // Réponse : { seo_title: string, seo_description: string }
@@ -17,13 +18,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
-  // Admin-only
+  // Admin ou éditeur SEO
   const { data: profile } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .single();
-  if (profile?.role !== "admin") {
+  if (!canSeo(profile?.role)) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
 

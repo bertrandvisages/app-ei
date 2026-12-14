@@ -1,5 +1,6 @@
 "use client";
 
+import { ROLE_LABELS } from "@/lib/roles";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -131,7 +132,7 @@ export function Header({ profile }: { profile: Profile }) {
           )}
         </div>
         <Badge variant={profile.role === "admin" ? "default" : "secondary"}>
-          {profile.role}
+          {ROLE_LABELS[profile.role] ?? profile.role}
         </Badge>
         <DropdownMenu>
           <DropdownMenuTrigger className="relative h-8 w-8 rounded-full cursor-pointer">

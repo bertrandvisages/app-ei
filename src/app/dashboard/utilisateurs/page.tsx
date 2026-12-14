@@ -62,7 +62,7 @@ export default function UtilisateursPage() {
       <div>
         <h1 className="text-2xl font-bold">Utilisateurs</h1>
         <p className="text-muted-foreground">
-          Gérer les rôles des utilisateurs
+          Comptes et niveaux d&apos;accès
         </p>
       </div>
       <UsersManager profiles={profiles} currentUserId={userId} />

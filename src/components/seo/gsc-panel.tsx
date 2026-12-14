@@ -27,7 +27,7 @@ type GscResponse = {
   pages: (Row & { page: string })[];
 };
 
-export function GscPanel({ days, onSetup }: { days: number; onSetup: () => void }) {
+export function GscPanel({ days, onSetup }: { days: number; onSetup?: () => void }) {
   const { data, error, loading } = useSeoFetch<GscResponse>(`/api/seo/gsc?days=${days}`);
   const tracked = useSeoFetch<{ keywords: { keyword: string; match_type: string }[] }>("/api/seo/keywords?names=1");
   const [added, setAdded] = useState<Set<string>>(new Set());

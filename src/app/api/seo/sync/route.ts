@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSeoSetup } from "@/lib/seo/google";
-import { requireAdmin, syncAll } from "@/lib/seo/keywords";
+import { requireSeo, syncAll } from "@/lib/seo/keywords";
 
 // Bouton « Mettre à jour » du module SEO : même synchro que le cron, à la
 // demande. Body optionnel { full: true } pour refaire les 16 mois.
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
 
     const admin = createAdminClient();

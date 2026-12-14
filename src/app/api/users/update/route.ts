@@ -1,3 +1,4 @@
+import { isRole } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -5,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // Met a jour un editeur existant : email, full_name et/ou mot de passe.
 // Reserve aux admins.
 //
-// Body : { userId, email?, fullName?, password? }
+// Body : { userId, email?, fullName?, password?, role? }
 // - Seuls les champs presents non-vides sont mis a jour
 // - password est mis a jour cote auth.users via admin.updateUserById
 // - full_name est mis a jour dans la table profiles (visible dans la liste)
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
       email?: string;
       fullName?: string;
       password?: string;
+      role?: string;
     };
     try {
       body = await request.json();
@@ -57,9 +59,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const { userId, email, fullName, password } = body;
+    const { userId, email, fullName, password, role } = body;
     if (!userId) {
       return NextResponse.json({ error: "userId requis" }, { status: 400 });
+    }
+
+    if (role !== undefined && !isRole(role)) {
+      return NextResponse.json({ error: "Rôle inconnu" }, { status: 400 });
+    }
+    // Un admin ne peut pas se retirer lui-même ses droits (il perdrait l'accès).
+    if (role !== undefined && userId === user.id && role !== "admin") {
+      return NextResponse.json(
+        { error: "Vous ne pouvez pas modifier votre propre rôle." },
+        { status: 400 }
+      );
     }
 
     // Validation legere des champs fournis
@@ -114,6 +127,7 @@ export async function POST(request: Request) {
     const profilePatch: Record<string, unknown> = {};
     if (fullName !== undefined) profilePatch.full_name = fullName || null;
     if (email !== undefined && email !== "") profilePatch.email = email;
+    if (role !== undefined) profilePatch.role = role;
 
     if (Object.keys(profilePatch).length > 0) {
       const { error: profErr } = await adminClient
@@ -122,6 +136,12 @@ export async function POST(request: Request) {
         .eq("id", userId);
       if (profErr) {
         console.warn("[users/update] profiles update warning:", profErr);
+        if (role !== undefined) {
+          return NextResponse.json(
+            { error: `Rôle non enregistré : ${profErr.message}` },
+            { status: 500 }
+          );
+        }
       }
     }
 

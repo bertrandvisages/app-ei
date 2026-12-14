@@ -1,5 +1,6 @@
 "use client";
 
+import { canSeo } from "@/lib/roles";
 import { useEffect, useState, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -110,7 +111,7 @@ export default function AuteursPage() {
   const [creating, setCreating] = useState(false);
   // Cible courante du dialog de confirmation. null = dialog ferme.
   const [deleteTarget, setDeleteTarget] = useState<Author | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [canGenerateSeo, setCanGenerateSeo] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editData, setEditData] = useState<Author | null>(null);
   const [saving, setSaving] = useState(false);
@@ -144,7 +145,7 @@ export default function AuteursPage() {
           .select("role")
           .eq("id", user.id)
           .single();
-        setIsAdmin((profile as Profile)?.role === "admin");
+        setCanGenerateSeo(canSeo((profile as { role?: string } | null)?.role));
       }
 
       const res = await fetch("/api/content/authors");
@@ -435,7 +436,7 @@ export default function AuteursPage() {
               <div className="rounded-md border p-4 space-y-3 bg-muted/30">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Données SEO</p>
-                  {isAdmin && (
+                  {canGenerateSeo && (
                     <Button
                       type="button"
                       size="sm"
@@ -609,7 +610,7 @@ export default function AuteursPage() {
                   <div className="rounded-md border p-4 space-y-3 bg-muted/30">
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Données SEO</p>
-                      {isAdmin && (
+                      {canGenerateSeo && (
                         <Button
                           type="button"
                           size="sm"

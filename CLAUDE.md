@@ -41,14 +41,14 @@ Le status badge dans les tables affiche **Modifié** quand `updated_at > publish
 | `/dashboard/auteurs` | `authors` table | CRUD, upload photo Supabase Storage |
 | `/dashboard/abonnes` | `subscribers` ∪ `inscrits` | filtres, tri, suppression admin |
 | `/dashboard/utilisateurs` | `profiles` | admin only, créer/supprimer éditeurs |
-| `/dashboard/seo` | `seo_keywords` + API Google | admin only : mots-clés suivis (historique de positions), Search Console et GA4 en direct |
+| `/dashboard/seo` | `seo_keywords` + API Google | admin + seo (onglet Connexion : admin seul) : mots-clés suivis (historique de positions), Search Console et GA4 en direct |
 
 Les routes de contenu vivent sous `/api/content/*`. Elles s'appelaient `/api/wordpress/*` jusqu'au 18 novembre 2026, nom hérité de la migration d'origine ; si tu croises ce chemin quelque part, il est périmé.
 
 # Tables Supabase consommées
 
 Voir CLAUDE.md de `lenoncote` pour la vue globale. Côté DASH-EI :
-- `profiles` (rôle `admin` ou `editeur`) → gate les pages et boutons
+- `profiles` (rôle `admin`, `seo` ou `editeur`, cf. `src/lib/roles.ts`) → gate les pages et boutons. `seo` (« Éditeur SEO ») = éditeur + module SEO + bouton « Générer SEO », sans utilisateurs, comptes Google ni suppression d'abonnés (migration `supabase-role-seo.sql`)
 - `authors`, `dossiers`, `contributions`, `articles` → CRUD éditorial
 - `inscrits` + `subscribers` → vue Abonnés
 - `storage.objects` (bucket `media`) → upload via `/api/content/upload` puis URL stockée dans `image_url` / `cover_image_url`
@@ -140,13 +140,13 @@ Si tu ajoutes une env var et un simple Restart ne la voit pas, fais un **Redeplo
 | `/api/users/create` | POST | **admin** | crée un éditeur (service_role) |
 | `/api/users/delete` | POST | **admin** | supprime un éditeur |
 | `/api/subscribers/delete` | POST | **admin** | supprime un abonné (wp ou inscription) |
-| `/api/seo/keywords` | GET/POST/PUT/DELETE | **admin** | mots-clés suivis + chiffres agrégés ; POST rattrape 16 mois d'historique GSC |
-| `/api/seo/gsc` | GET | **admin** | Search Console en direct (totaux, courbe, requêtes, pages) |
-| `/api/seo/ga4` | GET | **admin** | GA4 Data API en direct (totaux, courbe, pages, canaux) |
-| `/api/seo/sync` | POST | **admin** | bouton « Mettre à jour maintenant » (même synchro que le cron) |
-| `/api/seo/keywords/import` | POST | **admin** | import du tableau de mots-clés (CSV lu côté client) |
-| `/api/seo/brief` | GET/POST | **admin** | brief de contenu d'un mot-clé (Gemini 2.5 Flash + recherches GSC qui contiennent le mot-clé + pages du site pour le maillage) ; enregistré dans `seo_keywords.brief` |
-| `/api/seo/draft` | GET/POST | **admin** | rédaction assistée en tâche de fond (`after()`) : guide SERPmantics (réutilisé 90 j) → Gemini 2.5 Pro partie par partie → score SERPmantics + couverture des termes → 1 passe d'optimisation. Table `seo_drafts`, jamais publié tel quel |
+| `/api/seo/keywords` | GET/POST/PUT/DELETE | **admin, seo** | mots-clés suivis + chiffres agrégés ; POST rattrape 16 mois d'historique GSC |
+| `/api/seo/gsc` | GET | **admin, seo** | Search Console en direct (totaux, courbe, requêtes, pages) |
+| `/api/seo/ga4` | GET | **admin, seo** | GA4 Data API en direct (totaux, courbe, pages, canaux) |
+| `/api/seo/sync` | POST | **admin, seo** | bouton « Mettre à jour maintenant » (même synchro que le cron) |
+| `/api/seo/keywords/import` | POST | **admin, seo** | import du tableau de mots-clés (CSV lu côté client) |
+| `/api/seo/brief` | GET/POST | **admin, seo** | brief de contenu d'un mot-clé (Gemini 2.5 Flash + recherches GSC qui contiennent le mot-clé + pages du site pour le maillage) ; enregistré dans `seo_keywords.brief` |
+| `/api/seo/draft` | GET/POST | **admin, seo** | rédaction assistée en tâche de fond (`after()`) : guide SERPmantics (réutilisé 90 j) → Gemini 2.5 Pro partie par partie → score SERPmantics + couverture des termes → 1 passe d'optimisation. Table `seo_drafts`, jamais publié tel quel |
 | `/api/seo/google` | GET/PUT/DELETE | **admin** | comptes Google connectés + leurs propriétés, choix GSC/GA4, déconnexion |
 | `/api/seo/google/connect` · `/callback` | GET | **admin** | aller-retour OAuth Google (state anti-CSRF en cookie) |
 | `/api/cron/seo-sync` | GET | `Bearer CRON_SECRET` | archive chaque jour les 10 derniers jours GSC des mots-clés dans `seo_keyword_daily`. Scheduled Task Coolify quotidienne. |

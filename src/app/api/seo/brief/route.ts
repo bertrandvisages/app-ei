@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSeoSetup } from "@/lib/seo/google";
-import { KEYWORD_COLUMNS, requireAdmin, type SeoKeyword } from "@/lib/seo/keywords";
+import { KEYWORD_COLUMNS, requireSeo, type SeoKeyword } from "@/lib/seo/keywords";
 import { generateBrief } from "@/lib/seo/brief";
 import { publicError } from "@/lib/seo/public-error";
 import { ensureQuestions, latestGuide } from "@/lib/seo/draft";
@@ -23,7 +23,7 @@ function fail(err: unknown) {
 
 export async function GET(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
     const id = new URL(request.url).searchParams.get("id");
     if (!id) return NextResponse.json({ error: "id requis" }, { status: 400 });
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
     const body = (await request.json().catch(() => ({}))) as { id?: string };
     if (!body.id) return NextResponse.json({ error: "id requis" }, { status: 400 });
