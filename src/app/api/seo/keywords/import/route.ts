@@ -5,7 +5,7 @@ import {
   backfillRange,
   EDITORIAL_FIELDS,
   normalizeKeyword,
-  requireAdmin,
+  requireSeo,
   syncMany,
   type SeoKeyword,
 } from "@/lib/seo/keywords";
@@ -37,7 +37,7 @@ function numOrNull(v: unknown): number | null {
 
 export async function POST(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
 
     let body: { rows?: Incoming[] };

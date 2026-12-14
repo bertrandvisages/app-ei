@@ -1,5 +1,6 @@
 "use client";
 
+import { canSeo } from "@/lib/roles";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -136,7 +137,7 @@ export default function DossiersPage() {
   const [editCoverUrl, setEditCoverUrl] = useState("");
   const [editCoverAlt, setEditCoverAlt] = useState("");
   const [genCandidates, setGenCandidates] = useState<Record<string, string[]>>({});
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [canGenerateSeo, setCanGenerateSeo] = useState(false);
   const [generatingSeo, setGeneratingSeo] = useState(false);
   const [suggestingClass, setSuggestingClass] = useState(false);
 
@@ -229,7 +230,7 @@ export default function DossiersPage() {
           .select("role")
           .eq("id", user.id)
           .single();
-        setIsAdmin((profile as { role?: string } | null)?.role === "admin");
+        setCanGenerateSeo(canSeo((profile as { role?: string } | null)?.role));
       }
       const [authorsRes, contribRes] = await Promise.all([
         fetch("/api/content/authors"),
@@ -1615,7 +1616,7 @@ export default function DossiersPage() {
                           <div className="rounded-md border p-4 space-y-3 bg-muted/30">
                             <div className="flex items-center justify-between gap-3">
                               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Données SEO</p>
-                              {isAdmin && (
+                              {canGenerateSeo && (
                                 <Button
                                   type="button"
                                   size="sm"

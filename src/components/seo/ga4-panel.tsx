@@ -43,7 +43,7 @@ const CHANNELS: Record<string, string> = {
   Unassigned: "Non attribué",
 };
 
-export function Ga4Panel({ days, onSetup }: { days: number; onSetup: () => void }) {
+export function Ga4Panel({ days, onSetup }: { days: number; onSetup?: () => void }) {
   const { data, error, loading } = useSeoFetch<Ga4Response>(`/api/seo/ga4?days=${days}`);
   const pages = useSorted<PageRow, GKey>(data?.pages ?? [], { key: "views", asc: false }, (r, k) => r[k], ["path"]);
 

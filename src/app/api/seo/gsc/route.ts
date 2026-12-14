@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { GoogleApiError, gscQuery, loadSeoSetup, periodRanges, type GscRow } from "@/lib/seo/google";
-import { requireAdmin } from "@/lib/seo/keywords";
+import { requireSeo } from "@/lib/seo/keywords";
 import { gscFilterFor, type MatchType } from "@/lib/seo/match";
 
 function cleanMatch(v: string | null): MatchType {
@@ -26,7 +26,7 @@ function totals(rows: GscRow[]) {
 
 export async function GET(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
 
     const { gsc, problems } = await loadSeoSetup();

@@ -1,3 +1,4 @@
+import { isRole } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
     }
 
     // Body parsing
-    let body: { email?: string; password?: string; fullName?: string };
+    let body: { email?: string; password?: string; fullName?: string; role?: string };
     try {
       body = await request.json();
     } catch {
@@ -48,6 +49,10 @@ export async function POST(request: Request) {
       );
     }
     const { email, password, fullName } = body;
+    const role = body.role ?? "editeur";
+    if (!isRole(role)) {
+      return NextResponse.json({ error: "Rôle inconnu" }, { status: 400 });
+    }
     if (!email || !password) {
       return NextResponse.json(
         { error: "Email et mot de passe requis" },
@@ -72,6 +77,21 @@ export async function POST(request: Request) {
         { error: createError.message || "Erreur création utilisateur" },
         { status: 400 }
       );
+    }
+
+    // Le trigger crée le profil en « editeur » : on applique le rôle choisi.
+    if (role !== "editeur" && newUser.user?.id) {
+      const { error: roleErr } = await adminClient
+        .from("profiles")
+        .update({ role })
+        .eq("id", newUser.user.id);
+      if (roleErr) {
+        console.error("[users/create] role update error:", roleErr);
+        return NextResponse.json(
+          { error: `Compte créé mais rôle non appliqué : ${roleErr.message}` },
+          { status: 500 }
+        );
+      }
     }
 
     return NextResponse.json({ success: true, userId: newUser.user?.id });

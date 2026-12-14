@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { GoogleApiError, ga4RunReport, loadSeoSetup, periodRanges, type Ga4Report } from "@/lib/seo/google";
-import { requireAdmin } from "@/lib/seo/keywords";
+import { requireSeo } from "@/lib/seo/keywords";
 
 // Statistiques GA4, lues en direct via la Data API (rien n'est stocké).
 // Rappel : le site ne charge GA4 qu'après consentement cookies (tarteaucitron),
@@ -41,7 +41,7 @@ function gaDate(v: string): string {
 
 export async function GET(request: Request) {
   try {
-    const denied = await requireAdmin();
+    const denied = await requireSeo();
     if (denied) return denied;
 
     const { ga4, problems } = await loadSeoSetup();

@@ -68,7 +68,7 @@ async function send(method: string, url: string, body?: unknown) {
   return data;
 }
 
-export function KeywordsPanel({ days, onSetup }: { days: number; onSetup: () => void }) {
+export function KeywordsPanel({ days, onSetup }: { days: number; onSetup?: () => void }) {
   const { data, error, loading, reload } = useSeoFetch<ListResponse>(`/api/seo/keywords?days=${days}`);
   const [keyword, setKeyword] = useState("");
   const [match, setMatch] = useState<MatchType>("variants");
