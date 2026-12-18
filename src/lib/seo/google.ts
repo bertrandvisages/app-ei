@@ -365,6 +365,7 @@ export async function ga4RunReport(
     dimensions?: { name: string }[];
     metrics: { name: string }[];
     orderBys?: unknown[];
+    dimensionFilter?: unknown;
     limit?: number;
   }
 ): Promise<Ga4Report> {

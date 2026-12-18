@@ -6,7 +6,8 @@ import { requireSeo } from "@/lib/seo/keywords";
 // Rappel : le site ne charge GA4 qu'après consentement cookies (tarteaucitron),
 // ces chiffres ne couvrent donc que les visiteurs qui ont accepté.
 //
-// GET ?days=28 → totaux (période + précédente), courbe, top pages, canaux
+// GET ?days=28 → totaux (période + précédente), courbe, top pages, canaux,
+//               campagnes (liens UTM du générateur)
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
     const current = [{ startDate: period.start, endDate: period.end }];
     const metrics = (names: readonly string[]) => names.map((name) => ({ name }));
 
-    const [cur, prev, daily, pages, channels] = await Promise.all([
+    const [cur, prev, daily, pages, channels, campaigns] = await Promise.all([
       ga4RunReport(ga4, { dateRanges: current, metrics: metrics(TOTAL_METRICS) }),
       ga4RunReport(ga4, {
         dateRanges: [{ startDate: period.prevStart, endDate: period.prevEnd }],
@@ -80,6 +81,23 @@ export async function GET(request: Request) {
         orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
         limit: 12,
       }),
+      // Visites arrivées par un lien UTM : GA4 range les visites sans
+      // campagne sous « (direct) », « (organic) », « (referral) »…
+      ga4RunReport(ga4, {
+        dateRanges: current,
+        dimensions: [{ name: "sessionCampaignName" }, { name: "sessionSource" }, { name: "sessionMedium" }],
+        metrics: metrics(["sessions", "activeUsers"]),
+        dimensionFilter: {
+          notExpression: {
+            filter: {
+              fieldName: "sessionCampaignName",
+              inListFilter: { values: ["(not set)", "(direct)", "(organic)", "(referral)", "(none)", ""] },
+            },
+          },
+        },
+        orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+        limit: 50,
+      }),
     ]);
 
     return NextResponse.json({
@@ -102,6 +120,13 @@ export async function GET(request: Request) {
       channels: rowsOf(channels).map(({ dims, nums }) => ({
         channel: dims[0] ?? "",
         sessions: nums[0] ?? 0,
+      })),
+      campaigns: rowsOf(campaigns).map(({ dims, nums }) => ({
+        campaign: dims[0] ?? "",
+        source: dims[1] ?? "",
+        medium: dims[2] ?? "",
+        sessions: nums[0] ?? 0,
+        users: nums[1] ?? 0,
       })),
     });
   } catch (err) {
