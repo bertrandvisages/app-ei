@@ -42,6 +42,7 @@ Le status badge dans les tables affiche **Modifié** quand `updated_at > publish
 | `/dashboard/abonnes` | `subscribers` ∪ `inscrits` | filtres, tri, suppression admin |
 | `/dashboard/utilisateurs` | `profiles` | admin only, créer/supprimer éditeurs |
 | `/dashboard/seo` | `seo_keywords` + API Google | admin + seo (onglet Connexion : admin seul) : mots-clés suivis (historique de positions), Search Console et GA4 en direct |
+| `/dashboard/utm` | — (navigateur) | admin + seo : générateur de liens UTM (source/support calés sur les canaux GA4), historique en localStorage ; les visites ressortent dans SEO › Analytics › Campagnes |
 
 Les routes de contenu vivent sous `/api/content/*`. Elles s'appelaient `/api/wordpress/*` jusqu'au 18 novembre 2026, nom hérité de la migration d'origine ; si tu croises ce chemin quelque part, il est périmé.
 

@@ -26,6 +26,7 @@ type Ga4Response = {
   daily: { date: string; activeUsers: number; sessions: number; screenPageViews: number }[];
   pages: { path: string; views: number; users: number }[];
   channels: { channel: string; sessions: number }[];
+  campaigns?: { campaign: string; source: string; medium: string; sessions: number; users: number }[];
 };
 
 // Noms des canaux GA4 (renvoyés en anglais par l'API).
@@ -133,6 +134,45 @@ export function Ga4Panel({ days, onSetup }: { days: number; onSetup?: () => void
           />
         </section>
       </div>
+
+      <section className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+        <div className="border-b px-4 py-3">
+          <h3 className="text-sm font-medium">Campagnes (liens UTM)</h3>
+          <p className="text-xs text-muted-foreground">
+            Visites arrivées par un lien du générateur UTM. Délai d&apos;affichage{"\u00a0"}: jusqu&apos;à 24{"\u00a0"}h.
+          </p>
+        </div>
+        {(data.campaigns ?? []).length === 0 ? (
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">Aucune visite par lien UTM sur la période.</p>
+        ) : (
+          <div className="max-h-[420px] overflow-auto">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
+                <tr className="border-b">
+                  <th className="px-3 py-2 text-left font-medium">Campagne</th>
+                  <th className="px-3 py-2 text-left font-medium">Source</th>
+                  <th className="px-3 py-2 text-left font-medium">Support</th>
+                  <th className="px-3 py-2 text-right font-medium">Visites</th>
+                  <th className="px-3 py-2 text-right font-medium">Visiteurs</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.campaigns ?? []).map((cp) => (
+                  <tr key={`${cp.campaign}|${cp.source}|${cp.medium}`} className="border-b last:border-0">
+                    <td className="max-w-[280px] truncate px-3 py-1.5" title={cp.campaign}>
+                      {cp.campaign}
+                    </td>
+                    <td className="px-3 py-1.5">{cp.source}</td>
+                    <td className="px-3 py-1.5">{cp.medium}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtInt(cp.sessions)}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtInt(cp.users)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
